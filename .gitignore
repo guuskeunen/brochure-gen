@@ -1,0 +1,40 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# FastAPI & Python cache
+*.log
+*.db
+*.sqlite3
+
+# Virtual environments
+.venv/
+env/
+venv/
+
+# Poetry stuff
+poetry.lock
+
+# VSCode settings
+.vscode/
+
+# macOS
+.DS_Store
+
+# Env variables / secrets
+.env
+
+# pyright / mypy
+.pyright/
+.mypy_cache/
+
+# Pytest
+.pytest_cache/
+
+# Jupyter / Colab (if used)
+.ipynb_checkpoints/
+
+# OS junk
+Thumbs.db
+ehthumbs.db

@@ -1,0 +1,23 @@
+[project]
+name = "brochure-gen"
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "Your Name",email = "you@example.com"}
+]
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi (>=0.116.0,<0.117.0)",
+    "uvicorn (>=0.35.0,<0.36.0)",
+    "requests (>=2.32.4,<3.0.0)",
+    "openai (>=1.93.1,<2.0.0)"
+]
+
+[tool.poetry]
+packages = [{include = "brochure_gen", from = "src"}]
+
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"

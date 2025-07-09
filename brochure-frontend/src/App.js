@@ -1,12 +1,11 @@
 import React, { useState } from "react";
 
 function App() {
-  const [link, setLink] = useState(""); // Input: user-pasted Reelly link
-  //const [brochureText, setBrochureText] = useState(""); // Output: generated text
-  const [loading, setLoading] = useState(false); // Show "Generating..." while waiting
-  const [error, setError] = useState(""); // Optional: show error message
-  const [extractedData, setExtractedData] = useState(null);
-  const [pdfUrl, setPdfUrl] = useState(null);
+  const [link, setLink] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [pdfBlob, setPdfBlob] = useState(null);
+  const [pdfUrl, setPdfUrl] = useState("");
 
   const handleGenerate = async () => {
     if (!link) {
@@ -16,42 +15,38 @@ function App() {
 
     setLoading(true);
     setError("");
-    //setBrochureText("");
-    setPdfUrl(null); // reset old preview
+    setPdfBlob(null);
+    setPdfUrl("");
 
     try {
-      // Call /extract to get data
-      const res = await fetch("http://localhost:8000/extract", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ url: link }),
-      });
-
-      if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-
-      const data = await res.json();
-      setExtractedData(data);
-
-      // Call /generate to get brochure text
-      const genRes = await fetch("http://localhost:8000/generate", {
+      const extractRes = await fetch("http://localhost:8000/extract", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify({ url: link }),
       });
-      const genData = await genRes.json();
-      //setBrochureText(genData.brochure_text);
+      if (!extractRes.ok) throw new Error("Extract failed");
+      const extractedData = await extractRes.json();
 
-      // Immediately call /download-pdf to get PDF preview blob
+      const textRes = await fetch("http://localhost:8000/generate-text", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(extractedData),
+      });
+      if (!textRes.ok) throw new Error("Text generation failed");
+      const { brochure_text } = await textRes.json();
+
+      const combinedData = { ...extractedData, brochure_text };
+
       const pdfRes = await fetch("http://localhost:8000/download-pdf", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify(combinedData),
       });
-      if (!pdfRes.ok) throw new Error("Failed to generate PDF preview");
-      const pdfBlob = await pdfRes.blob();
-      const url = window.URL.createObjectURL(pdfBlob);
+      if (!pdfRes.ok) throw new Error("PDF generation failed");
+
+      const blob = await pdfRes.blob();
+      const url = URL.createObjectURL(blob);
+      setPdfBlob(blob);
       setPdfUrl(url);
     } catch (err) {
       console.error(err);
@@ -61,121 +56,49 @@ function App() {
     }
   };
 
-  const handleDownloadPDF = async () => {
-    if (!extractedData) {
-      setError("Please generate the brochure first.");
-      return;
-    }
-
-    try {
-      const res = await fetch("http://localhost:8000/download-pdf", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(extractedData),
-      });
-
-      if (!res.ok) throw new Error("Failed to generate PDF");
-
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-
-      setPdfUrl(url); // Set preview link
-      // Optional: auto-download too
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "brochure.pdf";
-      a.click();
-      a.remove();
-    } catch (err) {
-      console.error("PDF Download error:", err);
-      setError("Could not download PDF.");
-    }
+  const handleDownload = () => {
+    if (!pdfBlob) return;
+    const link = document.createElement("a");
+    link.href = pdfUrl;
+    link.download = "brochure.pdf";
+    link.click();
   };
 
   return (
-    <div
-      style={{
-        padding: "2rem",
-        maxWidth: "600px",
-        margin: "auto",
-        fontFamily: "sans-serif",
-      }}
-    >
+    <div style={{ padding: "2rem", maxWidth: "600px", margin: "auto" }}>
       <h1>AI Brochure Generator</h1>
-
       <input
         type="text"
-        placeholder="Paste Reelly link here"
         value={link}
         onChange={(e) => setLink(e.target.value)}
-        style={{
-          width: "100%",
-          padding: "0.75rem",
-          marginBottom: "1rem",
-          fontSize: "1rem",
-        }}
+        placeholder="Paste Reelly link here"
+        style={{ width: "100%", padding: "0.75rem", marginBottom: "1rem" }}
       />
-
       <button
         onClick={handleGenerate}
         disabled={loading}
-        style={{
-          padding: "0.75rem 1.5rem",
-          fontSize: "1rem",
-          cursor: "pointer",
-        }}
+        style={{ padding: "0.75rem 1.5rem" }}
       >
         {loading ? "Generating..." : "Generate"}
       </button>
-
       {error && <p style={{ color: "red" }}>Error: {error}</p>}
-
-      <button
-        onClick={handleDownloadPDF}
-        disabled={loading}
-        style={{
-          padding: "0.75rem 1.5rem",
-          fontSize: "1rem",
-          cursor: "pointer",
-          marginLeft: "1rem",
-        }}
-      >
-        Download PDF
-      </button>
-
       {pdfUrl && (
         <div style={{ marginTop: "2rem" }}>
-          <h3>📄 Brochure Preview</h3>
+          <h2>Preview</h2>
           <iframe
             src={pdfUrl}
-            style={{ width: "100%", height: "600px", border: "1px solid #ccc" }}
-            title="PDF Preview"
+            width="100%"
+            height="500px"
+            title="Brochure Preview"
           />
+          <button
+            onClick={handleDownload}
+            style={{ marginTop: "1rem", padding: "0.5rem 1rem" }}
+          >
+            Download PDF
+          </button>
         </div>
       )}
-
-      {/* {brochureText && (
-        <div
-          style={{
-            marginTop: "2rem",
-            padding: "1rem",
-            backgroundColor: "#f9f9f9",
-            borderRadius: "8px",
-            whiteSpace: "pre-wrap",
-          }}
-        >
-          <h2>Brochure Property Description Output</h2>
-          <pre
-            style={{
-              whiteSpace: "pre-wrap",
-              fontFamily: "inherit",
-              margin: 0,
-            }}
-          >
-            {brochureText}
-          </pre>
-        </div>
-      )} */}
     </div>
   );
 }

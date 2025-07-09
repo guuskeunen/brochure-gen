@@ -8,8 +8,13 @@ import os
 import json
 import re
 from dotenv import load_dotenv
-from playwright.async_api import async_playwright
-import asyncio
+
+# from playwright.async_api import async_playwright
+# import asyncio
+from fastapi.responses import FileResponse
+from weasyprint import HTML
+import tempfile
+import uuid
 
 load_dotenv()  # This loads your .env file
 
@@ -80,6 +85,7 @@ def extract_data(link: LinkRequest):
     except json.JSONDecodeError:
         raise HTTPException(status_code=500, detail="Invalid JSON from link")
 
+    print("Extracted data:")
     title = data.get("name", "Untitled Project")
     print("Title:", title)
     location = data.get("area", "Unknown")
@@ -248,3 +254,49 @@ def generate_brochure_text(property_data: dict) -> str:
     )
 
     return response.choices[0].message.content
+
+
+@app.post("/download-pdf")
+def download_pdf(data: PropertyRequest):
+    try:
+        # Format brochure text
+        brochure = generate_brochure_text(data.model_dump())
+        html_content = f"""
+        <html>
+        <head>
+            <style>
+                body {{
+                    font-family: Arial, sans-serif;
+                    padding: 30px;
+                }}
+                h1 {{
+                    color: #333;
+                }}
+                .section {{
+                    margin-bottom: 20px;
+                }}
+            </style>
+        </head>
+        <body>
+            <h1>{data.title}</h1>
+            <div class="section"><strong>Price:</strong> {data.price}</div>
+            <div class="section"><strong>Location:</strong> {data.location}</div>
+            <div class="section"><strong>Features:</strong><ul>
+                {''.join(f"<li>{f}</li>" for f in data.features)}
+            </ul></div>
+            <div class="section"><strong>Description:</strong><p>{brochure}</p></div>
+        </body>
+        </html>
+        """
+
+        # Save to a temporary PDF file
+        tmp_pdf = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
+        HTML(string=html_content).write_pdf(tmp_pdf.name)
+
+        return FileResponse(
+            tmp_pdf.name,
+            filename=f"{uuid.uuid4()}.pdf",
+            media_type="application/pdf",
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

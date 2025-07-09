@@ -23,7 +23,7 @@ function App() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ url: link })
+        body: JSON.stringify({ url: link }),
         // body: JSON.stringify({
         //   // For now: hardcoded values while you implement /extract
         //   title: "Luxury Villa in Palm Jumeirah",
@@ -45,9 +45,11 @@ function App() {
 
       const data = await res.json();
 
-      if (!data.brochure_text) {
-        throw new Error("Response missing brochure_text field");
+      // Sanity check the extract fields (optional)
+      if (!data.title || !data.price || !data.features || !data.location) {
+        throw new Error("Missing fields from /extract");
       }
+      console.log("Extracted data:", data);
 
       // Now call /generate using the extracted data
       const genRes = await fetch("http://localhost:8000/generate", {
@@ -56,9 +58,14 @@ function App() {
         body: JSON.stringify(data),
       });
 
+      if (!genRes.ok) {
+        throw new Error(`Error from /generate: ${genRes.status}`);
+      }
+
       const genData = await genRes.json();
+      console.log("Generated brochure:", genData);
       setBrochureText(genData.brochure_text);
-      setBrochureText(data.brochure_text);
+      //setBrochureText(data.brochure_text);
     } catch (err) {
       console.error(err);
       setError("Something went wrong. Check your server.");

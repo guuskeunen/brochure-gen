@@ -39,7 +39,11 @@ class PropertyRequest(BaseModel):
     features: List[str]
     hero_image_url: Optional[str] = None
     brochure_text: Optional[str] = None
+    distances: Optional[List[dict]] = None
+    distance_image_url: Optional[str] = None
 
+
+FONT_STACK = "'Didot', 'Baskerville', 'Georgia', serif"  # Didot (first) is primary, the rest are fallbacks
 
 headers = {
     "accept": "application/json",
@@ -78,12 +82,26 @@ def extract_data(link: LinkRequest):
     if data.get("architecture"):
         hero_image_url = data["architecture"][0].get("url")
 
+    # Extract map_points
+    map_points = data.get("map_points", [])
+    distances = [
+        {"name": point["name"], "distance": f"{point['distance_km']} km"}
+        for point in map_points
+    ]
+
+    # Use first master plan image if available
+    master_image_url = None
+    if data.get("master_plan"):
+        master_image_url = data["master_plan"][0].get("url")
+
     return {
         "title": title,
         "location": location,
         "price": price,
         "features": features,
         "hero_image_url": hero_image_url,
+        "distances": distances,
+        "distance_image_url": master_image_url,
     }
 
 
@@ -96,29 +114,16 @@ def generate_text(data: PropertyRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.post("/download-pdf")
-def download_pdf(data: PropertyRequest):
-    try:
-        brochure_text = data.brochure_text
-        html = render_html(
-            title=data.title,
-            price=data.price,
-            location=data.location,
-            features=data.features,
-            hero_image_url=data.hero_image_url,
-            brochure_text=brochure_text,
-        )
-        pdf_bytes = HTML(string=html).write_pdf()
-        return Response(content=pdf_bytes, media_type="application/pdf")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-
 def generate_brochure_text(data: PropertyRequest) -> str:
     prompt = f"""
-    Write a high-end brochure paragraph for this property:
+    Write a high-end short brochure title description for this property. Keep it simple to read, do not make use very complex words or long sentences.
+    Keep it to 2 sentences max and about 20 words per sentence max. Do not make use of markdown.:
+
+    Example: "Beach Walk Grand 2 by Imtiaz oﬀers a refined coastal lifestyle where
+    sophistication meets sea-side stillness. Set on Dubai Islands, it’s more
+    than a residence — it’s a statement of taste and a lasting investment in
+    the city’s waterfront future"
     Title: {data.title}
-    Price: {data.price}
     Location: {data.location}
     Key features: {', '.join(data.features)}
 
@@ -138,47 +143,140 @@ def generate_brochure_text(data: PropertyRequest) -> str:
     return res.choices[0].message.content.strip()
 
 
-def render_html(title, price, location, features, hero_image_url, brochure_text):
-    features_html = "".join(f"<li>{f}</li>" for f in features if f)
-    hero_html = f'<img class="hero" src="{hero_image_url}" />' if hero_image_url else ""
+# todo delete for testing
+# import traceback
+
+# traceback.print_exc()
+
+
+@app.post("/download-pdf")
+def download_pdf(data: PropertyRequest):
+    try:
+        html = render_full_brochure(data).replace(
+            "<!--NEWPAGE-->", '<p style="page-break-after: always;"></p>'
+        )
+        pdf_bytes = HTML(string=html).write_pdf()
+        return Response(content=pdf_bytes, media_type="application/pdf")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+def render_full_brochure(data: PropertyRequest) -> str:
+    pages = []
+
+    # Add intro
+    pages.append(
+        render_intro_page(
+            title=data.title,
+            features=data.features,
+            brochure_text=data.brochure_text or "",
+            hero_image_url=data.hero_image_url,
+        )
+    )
+
+    # Add features page
+    if data.distances and data.distance_image_url:
+        pages.append(render_distance_page(data.distances, data.distance_image_url))
+
+    # More pages? Just add here
+
+    return "<!--NEWPAGE-->".join(pages)
+
+
+def render_intro_page(title, features, hero_image_url, brochure_text):
+    return f"""
+    <html>
+    <head>
+      <style>
+        @page {{ size: A4 landscape; margin: 0; }}
+        html, body {{ margin: 0; padding: 0; height: 100%; }}
+        body {{ font-family: {FONT_STACK}; background: black; }}
+        .cover {{ position: relative; width: 100%; height: 100%; overflow: hidden; }}
+        .hero {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
+        .overlay {{ position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to bottom, rgba(0,0,0,0.5), rgba(0,0,0,0.3)); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 2rem; color: #f5f5f5; }}
+        h1 {{ font-size: 48pt; font-weight: 300; margin-bottom: 1.5rem; text-shadow: 2px 2px 6px rgba(0,0,0,0.7); }}
+        p {{ font-size: 18pt; max-width: 80%; line-height: 1.6; text-shadow: 1px 1px 4px rgba(0,0,0,0.6); }}
+      </style>
+    </head>
+    <body>
+      <div class="cover">
+        {'<img class="hero" src="' + hero_image_url + '" />' if hero_image_url else ''}
+        <div class="overlay">
+          <h1>{title}</h1>
+          <p>{brochure_text}</p>
+        </div>
+      </div>
+    </body>
+    </html>
+    """
+
+
+def render_distance_page(distances: List[dict], background_image_url: str = "") -> str:
+    distance_items = "".join(
+        f"<div class='row'><span class='label'>{item['name']}</span><span class='value'>{item['distance']}</span></div>"
+        for item in distances
+    )
 
     return f"""
     <html>
     <head>
       <style>
-        body {{
-          font-family: Arial, sans-serif;
-          padding: 2rem;
-          color: #333;
+        @page {{ size: A4 landscape; margin: 0; }}
+        html, body {{
+          margin: 0;
+          padding: 0;
+          height: 100%;
+          font-family: {FONT_STACK};
         }}
-        .hero {{
+        .container {{
+          display: flex;
           width: 100%;
-          max-height: 300px;
-          object-fit: cover;
-          border-radius: 12px;
-          margin-bottom: 1rem;
+          height: 100%;
         }}
-        h1 {{
-          font-size: 28px;
-          margin-bottom: 0.5rem;
+        .image {{
+          flex: 3;
+          background: url('{background_image_url}') center/cover no-repeat;
         }}
-        ul {{
-          padding-left: 1.5rem;
+        .info {{
+          flex: 1;
+          background: white;
+          padding: 2rem;
+          display: flex;
+          flex-direction: column;
+          overflow-y: auto;
         }}
-        p {{
-          font-size: 16px;
-          line-height: 1.6;
+        h2 {{
+          font-size: 36pt;
+          margin-bottom: 1.5rem;
+          color: #111;
+        }}
+        .row {{
+          display: flex;
+          justify-content: space-between;
+          align-items: center;      /* vertically center items */
+          font-size: 18pt;
+          padding: 0.5rem 0;
+          border-bottom: 1px solid #ccc;
+        }}
+        .row:last-child {{ 
+          flex-shrink: 0;
+          white-space: nowrap;
+          margin-left: 1rem;       /* a little gap from the name */
+          border-bottom: none; }}
+        .label, .value {{
+          width: 48%;
+          word-wrap: break-word;
         }}
       </style>
     </head>
     <body>
-      {hero_html}
-      <h1>{title}</h1>
-      <p><strong>Price:</strong> {price}</p>
-      <p><strong>Location:</strong> {location}</p>
-      <p><strong>Highlights:</strong></p>
-      <ul>{features_html}</ul>
-      <p>{brochure_text}</p>
+      <div class="container">
+        <div class="image"></div>
+        <div class="info">
+          <h2>Distances</h2>
+          {distance_items}
+        </div>
+      </div>
     </body>
     </html>
     """

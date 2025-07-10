@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from openai import OpenAI
 from weasyprint import HTML
+from src.render import render_intro_page, render_distance_page
 
 load_dotenv()
 
@@ -181,102 +182,3 @@ def render_full_brochure(data: PropertyRequest) -> str:
     # More pages? Just add here
 
     return "<!--NEWPAGE-->".join(pages)
-
-
-def render_intro_page(title, features, hero_image_url, brochure_text):
-    return f"""
-    <html>
-    <head>
-      <style>
-        @page {{ size: A4 landscape; margin: 0; }}
-        html, body {{ margin: 0; padding: 0; height: 100%; }}
-        body {{ font-family: {FONT_STACK}; background: black; }}
-        .cover {{ position: relative; width: 100%; height: 100%; overflow: hidden; }}
-        .hero {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
-        .overlay {{ position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to bottom, rgba(0,0,0,0.5), rgba(0,0,0,0.3)); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 2rem; color: #f5f5f5; }}
-        h1 {{ font-size: 48pt; font-weight: 300; margin-bottom: 1.5rem; text-shadow: 2px 2px 6px rgba(0,0,0,0.7); }}
-        p {{ font-size: 18pt; max-width: 80%; line-height: 1.6; text-shadow: 1px 1px 4px rgba(0,0,0,0.6); }}
-      </style>
-    </head>
-    <body>
-      <div class="cover">
-        {'<img class="hero" src="' + hero_image_url + '" />' if hero_image_url else ''}
-        <div class="overlay">
-          <h1>{title}</h1>
-          <p>{brochure_text}</p>
-        </div>
-      </div>
-    </body>
-    </html>
-    """
-
-
-def render_distance_page(distances: List[dict], background_image_url: str = "") -> str:
-    distance_items = "".join(
-        f"<div class='row'><span class='label'>{item['name']}</span><span class='value'>{item['distance']}</span></div>"
-        for item in distances
-    )
-
-    return f"""
-    <html>
-    <head>
-      <style>
-        @page {{ size: A4 landscape; margin: 0; }}
-        html, body {{
-          margin: 0;
-          padding: 0;
-          height: 100%;
-          font-family: {FONT_STACK};
-        }}
-        .container {{
-          display: flex;
-          width: 100%;
-          height: 100%;
-        }}
-        .image {{
-          flex: 3;
-          background: url('{background_image_url}') center/cover no-repeat;
-        }}
-        .info {{
-          flex: 1;
-          background: white;
-          padding: 2rem;
-          display: flex;
-          flex-direction: column;
-          overflow-y: auto;
-        }}
-        h2 {{
-          font-size: 36pt;
-          margin-bottom: 1.5rem;
-          color: #111;
-        }}
-        .row {{
-          display: flex;
-          justify-content: space-between;
-          align-items: center;      /* vertically center items */
-          font-size: 18pt;
-          padding: 0.5rem 0;
-          border-bottom: 1px solid #ccc;
-        }}
-        .row:last-child {{ 
-          flex-shrink: 0;
-          white-space: nowrap;
-          margin-left: 1rem;       /* a little gap from the name */
-          border-bottom: none; }}
-        .label, .value {{
-          width: 48%;
-          word-wrap: break-word;
-        }}
-      </style>
-    </head>
-    <body>
-      <div class="container">
-        <div class="image"></div>
-        <div class="info">
-          <h2>Distances</h2>
-          {distance_items}
-        </div>
-      </div>
-    </body>
-    </html>
-    """

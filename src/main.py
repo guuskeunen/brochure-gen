@@ -9,7 +9,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from openai import OpenAI
 from weasyprint import HTML
-from src.render import render_intro_page, render_distance_page
+from src.render_pages.intro import render_intro_page
+from src.render_pages.distance import render_distance_page
+from src.render_pages.facility import render_facility_page
 
 load_dotenv()
 
@@ -42,6 +44,8 @@ class PropertyRequest(BaseModel):
     brochure_text: Optional[str] = None
     distances: Optional[List[dict]] = None
     distance_image_url: Optional[str] = None
+    lobby_image_url: Optional[str] = None
+    facilities: Optional[List[dict]] = None
 
 
 FONT_STACK = "'Didot', 'Baskerville', 'Georgia', serif"  # Didot (first) is primary, the rest are fallbacks
@@ -95,6 +99,17 @@ def extract_data(link: LinkRequest):
     if data.get("master_plan"):
         master_image_url = data["master_plan"][0].get("url")
 
+    # Extract lobby image URL
+    lobby_url = data["lobby"][0]["url"]
+
+    # Extract facilities: each with a title and image URL
+    facilities = []
+    for facility in data.get("facilities", []):
+        title = facility.get("name", "").strip()
+        image_url = facility.get("image", {}).get("url")
+        if title and image_url:
+            facilities.append({"title": title, "url": image_url})
+
     return {
         "title": title,
         "location": location,
@@ -103,6 +118,8 @@ def extract_data(link: LinkRequest):
         "hero_image_url": hero_image_url,
         "distances": distances,
         "distance_image_url": master_image_url,
+        "lobby_image_url": lobby_url,
+        "facilities": facilities,
     }
 
 
@@ -177,7 +194,33 @@ def render_full_brochure(data: PropertyRequest) -> str:
 
     # Add features page
     if data.distances and data.distance_image_url:
+        pages.append('<div style="page-break-after: always;"></div>')
         pages.append(render_distance_page(data.distances, data.distance_image_url))
+
+    # Add lobby page
+    if data.lobby_image_url:
+        pages.append('<div style="page-break-after: always;"></div>')
+        pages.append(
+            render_facility_page(
+                image_url=data.lobby_image_url,
+                title="Lobby",
+            )
+        )
+
+    # Add facility page(s)
+    if data.facilities:
+        total = len(data.facilities)
+        for i, facility in enumerate(data.facilities):
+            if facility.get("url") and facility.get("title"):
+                is_last = i == total - 1
+                pages.append('<div style="page-break-after: always;"></div>')
+                pages.append(
+                    render_facility_page(
+                        image_url=facility["url"],
+                        title=facility["title"],
+                        is_last=is_last,
+                    )
+                )
 
     # More pages? Just add here
 

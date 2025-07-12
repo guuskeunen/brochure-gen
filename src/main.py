@@ -12,6 +12,7 @@ from weasyprint import HTML
 from src.render_pages.intro import render_intro_page
 from src.render_pages.distance import render_distance_page
 from src.render_pages.facility import render_facility_page
+import traceback
 
 load_dotenv()
 
@@ -105,10 +106,10 @@ def extract_data(link: LinkRequest):
     # Extract facilities: each with a title and image URL
     facilities = []
     for facility in data.get("facilities", []):
-        title = facility.get("name", "").strip()
+        facilities_title = facility.get("name", "").strip()
         image_url = facility.get("image", {}).get("url")
-        if title and image_url:
-            facilities.append({"title": title, "url": image_url})
+        if facilities_title and image_url:
+            facilities.append({"title": facilities_title, "url": image_url})
 
     return {
         "title": title,
@@ -161,67 +162,68 @@ def generate_brochure_text(data: PropertyRequest) -> str:
     return res.choices[0].message.content.strip()
 
 
-# todo delete for testing
-# import traceback
-
-# traceback.print_exc()
-
-
 @app.post("/download-pdf")
 def download_pdf(data: PropertyRequest):
+    if not data:
+        raise HTTPException(400, "No data received.")
+
     try:
         html = render_full_brochure(data).replace(
             "<!--NEWPAGE-->", '<p style="page-break-after: always;"></p>'
         )
+
         pdf_bytes = HTML(string=html).write_pdf()
         return Response(content=pdf_bytes, media_type="application/pdf")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        error_detail = f"{str(e)}\n{traceback.format_exc()}"
+        raise HTTPException(status_code=500, detail=error_detail)
 
 
 def render_full_brochure(data: PropertyRequest) -> str:
     pages = []
 
-    # Add intro
-    pages.append(
-        render_intro_page(
-            title=data.title,
-            features=data.features,
-            brochure_text=data.brochure_text or "",
-            hero_image_url=data.hero_image_url,
-        )
-    )
-
-    # Add features page
-    if data.distances and data.distance_image_url:
-        pages.append('<div style="page-break-after: always;"></div>')
-        pages.append(render_distance_page(data.distances, data.distance_image_url))
-
-    # Add lobby page
-    if data.lobby_image_url:
-        pages.append('<div style="page-break-after: always;"></div>')
+    try:
+        # Add intro
         pages.append(
-            render_facility_page(
-                image_url=data.lobby_image_url,
-                title="Lobby",
+            render_intro_page(
+                title=data.title,
+                features=data.features,
+                brochure_text=data.brochure_text or "",
+                hero_image_url=data.hero_image_url,
             )
         )
 
-    # Add facility page(s)
-    if data.facilities:
-        total = len(data.facilities)
-        for i, facility in enumerate(data.facilities):
-            if facility.get("url") and facility.get("title"):
-                is_last = i == total - 1
-                pages.append('<div style="page-break-after: always;"></div>')
-                pages.append(
-                    render_facility_page(
-                        image_url=facility["url"],
-                        title=facility["title"],
-                        is_last=is_last,
-                    )
+        # Add features page
+        if data.distances and data.distance_image_url:
+            pages.append(render_distance_page(data.distances, data.distance_image_url))
+
+        # Add lobby page
+        if data.lobby_image_url:
+            pages.append(
+                render_facility_page(
+                    image_url=data.lobby_image_url,
+                    title="Lobby",
                 )
+            )
 
-    # More pages? Just add here
+        # Add facility page(s)
+        if data.facilities:
+            for facility in data.facilities:
+                if facility.get("url") and facility.get("title"):
+                    pages.append(
+                        render_facility_page(
+                            image_url=facility["url"],
+                            title=facility["title"],
+                        )
+                    )
 
-    return "<!--NEWPAGE-->".join(pages)
+        # More pages? Just add here
+
+        final_html = "<!--NEWPAGE-->".join(pages)
+        print("✅ Final HTML length:", len(final_html))
+        return final_html
+
+    except Exception as e:
+        print("🛑 ERROR in render_full_brochure:", e)
+        print(traceback.format_exc())
+        raise

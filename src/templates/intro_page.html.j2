@@ -15,17 +15,14 @@
             height: 100%;
         }
 
-        body {
-            font-family: {
-                    {
-                    font_stack
-                }
-            }
-
-            ;
-            background: black;
+        @font-face {
+            font-family: 'Roboto';
+            src: url('{{ font_path }}');
         }
 
+        body {
+            font-family: 'Roboto', sans-serif;
+        }
         .cover {
             position: relative;
             width: 100%;

@@ -10,3 +10,7 @@
 - interior image classification using CLIP?
 - interior page could go together with facility page
 - calculate travel time from km to minutes in distances page
+- use seperate environments for each page/section
+- data validity check in extract data
+- how to fetch data from websites?
+- update init.py in render_pages?

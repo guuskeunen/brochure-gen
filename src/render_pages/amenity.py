@@ -1,7 +1,10 @@
-from .jinja_env import jinja_env
+from src.render_pages.utils import render_page
 from ..utils import FONT_STACK
 
 
-def render_amenity_page(image_url, title):
-    template = jinja_env.get_template("amenity_page.html.j2")
-    return template.render(image_url=image_url, title=title, font_stack=FONT_STACK)
+def render_amenity_page(amenity_image_url, amenity_title):
+    context = {
+        "amenity_image_url": amenity_image_url,
+        "amenity_title": amenity_title,
+    }
+    return render_page("amenity_page.html.j2", context)

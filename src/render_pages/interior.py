@@ -1,7 +1,9 @@
-from .jinja_env import jinja_env
+from src.render_pages.utils import render_page
 from ..utils import FONT_STACK
 
 
-def render_interior_page(image_url):
-    template = jinja_env.get_template("interior_page.html.j2")
-    return template.render(image_url=image_url, font_stack=FONT_STACK)
+def render_interior_page(interior_image_url):
+    context = {
+        "interior_image_url": interior_image_url,
+    }
+    return render_page("interior_page.html.j2", context)

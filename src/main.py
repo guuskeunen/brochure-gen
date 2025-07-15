@@ -13,6 +13,7 @@ from src.render_pages.intro import render_intro_page
 from src.render_pages.distance import render_distance_page
 from src.render_pages.amenity import render_amenity_page
 from src.render_pages.interior import render_interior_page
+from src.render_pages.amenities_overview import render_amenities_overview_page
 import traceback
 
 load_dotenv()
@@ -78,7 +79,12 @@ def extract_data(link: LinkRequest):
         if data.get("min_price")
         else "Price not available"
     )
-    description = data.get("buildings", [[{}]])[0][0].get("Description", "")
+    description = (
+        data.get("buildings", [])
+        and isinstance(data["buildings"][0], list)
+        and data["buildings"][0]
+        and data["buildings"][0][0].get("Description", "")
+    ) or ""
     furnishing = data.get("furnishing", "Not specified")
     amenities = [f.get("name", "") for f in data.get("facilities", [])]
 
@@ -103,7 +109,11 @@ def extract_data(link: LinkRequest):
     if data.get("master_plan"):
         master_image_url = data["master_plan"][0].get("url")
 
-    lobby_url = data["lobby"][0]["url"]
+    lobby_url = (
+        data.get("lobby", [])
+        and isinstance(data["lobby"][0], dict)
+        and data["lobby"][0].get("url", "")
+    ) or ""
 
     amenities = []
     for amenity in data.get("facilities", []):
@@ -191,28 +201,34 @@ def render_full_brochure(data: PropertyRequest) -> str:
         # Add intro
         pages.append(
             render_intro_page(
-                title=data.title,
-                features=data.features,
-                brochure_text=data.brochure_text or "",
-                hero_image_url=data.hero_image_url,
+                intro_title=data.title,
+                intro_features=data.features,
+                intro_brochure_text=data.brochure_text or "",
+                intro_image_url=data.hero_image_url,
             )
         )
 
         # Add distance page
         if data.distances and data.distance_image_url:
-            pages.append(render_distance_page(data.distances, data.distance_image_url))
+            pages.append(
+                render_distance_page(
+                    distances=data.distances, distance_image_url=data.distance_image_url
+                )
+            )
 
         # Add interior pages
         if data.interior_image_urls:
-            for image_url in data.interior_image_urls:
-                pages.append(render_interior_page(image_url=image_url))
+            for interior_image_url in data.interior_image_urls:
+                pages.append(
+                    render_interior_page(interior_image_url=interior_image_url)
+                )
 
         # Add lobby page
         if data.lobby_image_url:
             pages.append(
                 render_amenity_page(
-                    image_url=data.lobby_image_url,
-                    title="Lobby",
+                    amenity_image_url=data.lobby_image_url,
+                    amenity_title="Lobby",
                 )
             )
 
@@ -222,10 +238,24 @@ def render_full_brochure(data: PropertyRequest) -> str:
                 if amenitiy.get("url") and amenitiy.get("title"):
                     pages.append(
                         render_amenity_page(
-                            image_url=amenitiy["url"],
-                            title=amenitiy["title"],
+                            amenity_image_url=amenitiy["url"],
+                            amenity_title=amenitiy["title"],
                         )
                     )
+
+        # Add amenities overview page
+        if data.amenities:
+            amenities = [amenity["title"] for amenity in data.amenities]
+            amenities_image_url = data.amenities[0].get(
+                "url"
+            )  # use first amenity image as overview
+
+            pages.append(
+                render_amenities_overview_page(
+                    amenities_overview_image_url=amenities_image_url,
+                    amenities_overview_title=amenities,
+                )
+            )
 
         # More pages? Just add here
 

@@ -6,5 +6,6 @@ def render_amenity_page(amenity_image_url, amenity_title):
     context = {
         "amenity_image_url": amenity_image_url,
         "amenity_title": amenity_title,
+        "font_stack": FONT_STACK,
     }
     return render_page("amenity_page.html.j2", context)

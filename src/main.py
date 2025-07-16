@@ -52,8 +52,6 @@ class PropertyRequest(BaseModel):
     interior_image_urls: Optional[List[str]] = None
 
 
-FONT_STACK = "'Didot', 'Baskerville', 'Georgia', serif"  # Didot (first) is primary, the rest are fallbacks
-
 headers = {
     "accept": "application/json",
     "X-API-Key": "reelly-682aec0a-lZrRJKuUhhm5XSENG3zeptXTRwhW5ZtJ",
@@ -66,63 +64,89 @@ def extract_data(link: LinkRequest):
     if not res.ok:
         print("Failed to fetch Reelly data:", res.status_code, res.text)
         raise HTTPException(status_code=500, detail="Failed to fetch Reelly data")
+
     try:
         data = res.json()
     except json.JSONDecodeError:
         print("Invalid JSON from Reelly:", res.text)
         raise HTTPException(status_code=500, detail="Invalid JSON from Reelly")
 
-    title = data.get("name", "Untitled")
-    location = data.get("area", "Unknown")
+    title = data.get("name") or "Untitled"
+    location = data.get("area") or "Unknown"
+
     price = (
         f"{data.get('price_currency', '')} {data.get('min_price', 'N/A')}"
-        if data.get("min_price")
+        if data.get("min_price") is not None
         else "Price not available"
     )
-    description = (
-        data.get("buildings", [])
-        and isinstance(data["buildings"][0], list)
-        and data["buildings"][0]
-        and data["buildings"][0][0].get("Description", "")
-    ) or ""
+
+    # Safe nested building description
+    description = ""
+    buildings = data.get("buildings", [])
+    if (
+        isinstance(buildings, list)
+        and len(buildings) > 0
+        and isinstance(buildings[0], list)
+        and len(buildings[0]) > 0
+        and isinstance(buildings[0][0], dict)
+    ):
+        description = buildings[0][0].get("Description", "")
+
     furnishing = data.get("furnishing", "Not specified")
-    amenities = [f.get("name", "") for f in data.get("facilities", [])]
+
+    # Facilities (raw names)
+    amenities_raw = data.get("facilities", [])
+    amenities_names = [f.get("name", "") for f in amenities_raw if isinstance(f, dict)]
 
     features = [
         description,
         f"Furnishing: {furnishing}",
-        "Facilities: " + ", ".join(amenities),
+        "Facilities: " + ", ".join(amenities_names),
     ]
 
-    hero_image_url = None
-    if data.get("architecture"):
-        hero_image_url = data["architecture"][0].get("url")
+    # Hero image
+    hero_image_url = ""
+    architecture = data.get("architecture", [])
+    if isinstance(architecture, list) and len(architecture) > 0:
+        hero_image_url = architecture[0].get("url", "")
 
+    # Distances
     map_points = data.get("map_points", [])
-    distances = [
-        {"name": point["name"], "distance": f"{point['distance_km']} km"}
-        for point in map_points
-    ]
+    distances = []
+    for point in map_points:
+        if isinstance(point, dict) and "name" in point and "distance_km" in point:
+            distances.append(
+                {"name": point["name"], "distance": f"{point['distance_km']} km"}
+            )
 
-    # Use first master plan image if available
-    master_image_url = None
-    if data.get("master_plan"):
-        master_image_url = data["master_plan"][0].get("url")
+    # Master plan
+    master_image_url = ""
+    master_plan = data.get("master_plan", [])
+    if isinstance(master_plan, list) and len(master_plan) > 0:
+        master_image_url = master_plan[0].get("url", "")
 
-    lobby_url = (
-        data.get("lobby", [])
-        and isinstance(data["lobby"][0], dict)
-        and data["lobby"][0].get("url", "")
-    ) or ""
+    # Lobby image
+    lobby_image_url = ""
+    lobby = data.get("lobby", [])
+    if isinstance(lobby, list) and len(lobby) > 0 and isinstance(lobby[0], dict):
+        lobby_image_url = lobby[0].get("url", "")
 
+    # Amenity blocks with images
     amenities = []
-    for amenity in data.get("facilities", []):
-        amenities_title = amenity.get("name", "").strip()
-        image_url = amenity.get("image", {}).get("url")
-        if amenities_title and image_url:
-            amenities.append({"title": amenities_title, "url": image_url})
+    for amenity in amenities_raw:
+        if not isinstance(amenity, dict):
+            continue
+        amenity_title = amenity.get("name", "").strip()
+        image_url = amenity.get("image", {}).get("url", "")
+        if amenity_title and image_url:
+            amenities.append({"title": amenity_title, "url": image_url})
 
-    interior_image_urls = [img["url"] for img in data.get("interior", [])]
+    # Interior images
+    interior_image_urls = [
+        img.get("url", "")
+        for img in data.get("interior", [])
+        if isinstance(img, dict) and "url" in img
+    ]
 
     return {
         "title": title,
@@ -132,7 +156,7 @@ def extract_data(link: LinkRequest):
         "hero_image_url": hero_image_url,
         "distances": distances,
         "distance_image_url": master_image_url,
-        "lobby_image_url": lobby_url,
+        "lobby_image_url": lobby_image_url,
         "amenities": amenities,
         "interior_image_urls": interior_image_urls,
     }

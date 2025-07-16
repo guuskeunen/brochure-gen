@@ -49,7 +49,7 @@ project-root/
 
 ## Deployment
 
-- docker image
+- docker image + needed packages
 - readme.md
 - pull google fonts via script while calling npm install (or docker?)
 - clean up poetry install list

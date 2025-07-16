@@ -8,13 +8,18 @@ from fastapi.responses import Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from openai import OpenAI
-from weasyprint import HTML
+
+# from weasyprint import HTML
 from src.render_pages.intro import render_intro_page
 from src.render_pages.distance import render_distance_page
 from src.render_pages.amenity import render_amenity_page
 from src.render_pages.interior import render_interior_page
 from src.render_pages.amenities_overview import render_amenities_overview_page
 import traceback
+import base64
+from selenium import webdriver
+from selenium.webdriver.chrome.options import Options
+import tempfile
 
 load_dotenv()
 
@@ -210,7 +215,8 @@ def download_pdf(data: PropertyRequest):
         html = render_full_brochure(data).replace(
             "<!--NEWPAGE-->", '<p style="page-break-after: always;"></p>'
         )
-        pdf_bytes = HTML(string=html).write_pdf()
+        pdf_bytes = render_pdf_with_selenium(html)
+        # pdf_bytes = HTML(string=html).write_pdf()
         return Response(content=pdf_bytes, media_type="application/pdf")
     except Exception as e:
         print("🛑 ERROR in download_pdf:", e)
@@ -283,11 +289,77 @@ def render_full_brochure(data: PropertyRequest) -> str:
 
         # More pages? Just add here
 
-        final_html = "<!--NEWPAGE-->".join(pages)
-        print("✅ Added HTML pages with final HTML length:", len(final_html))
-        return final_html
+        # final_html = "<!--NEWPAGE-->".join(pages)
+        # print("✅ Added HTML pages with final HTML length:", len(final_html))
+        # return final_html
+
+        # Join sections with clean page-breaks
+        content = '<div class="page-break"></div>'.join(pages)
+        print("✅ Rendered full brochure with content length:", len(content))
+
+        return f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <style>
+                @page {{
+                    size: A4 landscape;
+                    margin: 0;
+                }}
+                html, body {{
+                    margin: 0;
+                    padding: 0;
+                    height: 100%;
+                }}
+                .page-break {{
+                    page-break-after: always;
+                }}
+            </style>
+        </head>
+        <body>
+            {content}
+        </body>
+        </html>
+        """
 
     except Exception as e:
         print("🛑 ERROR in render_full_brochure:", e)
         print(traceback.format_exc())
         raise
+
+
+def render_pdf_with_selenium(html_content: str) -> bytes:
+
+    with tempfile.NamedTemporaryFile(
+        delete=False, suffix=".html", mode="w", encoding="utf-8"
+    ) as f:
+        html_path = f.name
+        f.write(html_content)
+
+    chrome_options = Options()
+    chrome_options.add_argument("--headless")
+    chrome_options.add_argument("--disable-gpu")
+    chrome_options.add_argument("--no-sandbox")
+    chrome_options.add_argument("--disable-dev-shm-usage")
+
+    driver = webdriver.Chrome(options=chrome_options)
+    driver.get("file://" + os.path.abspath(html_path))
+
+    pdf_data = driver.execute_cdp_cmd(
+        "Page.printToPDF",
+        {
+            "printBackground": True,
+            "paperWidth": 8.27,  # A4 width in inches
+            "paperHeight": 11.69,  # A4 height in inches
+            "marginTop": 0.4,
+            "marginBottom": 0.4,
+            "marginLeft": 0.4,
+            "marginRight": 0.4,
+            "scale": 1.0,
+        },
+    )
+    # pdf_data = driver.execute_cdp_cmd("Page.printToPDF", {"printBackground": True})
+    driver.quit()
+    os.remove(html_path)
+
+    return base64.b64decode(pdf_data["data"])

@@ -1,21 +1,20 @@
 import React, { useState } from "react";
+import PDFViewer from "./components/PDFViewer";
 
 function App() {
   const [link, setLink] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [pdfBlob, setPdfBlob] = useState(null);
   const [pdfUrl, setPdfUrl] = useState("");
 
   const handleGenerate = async () => {
-    if (!link) {
+    if (!link.trim()) {
       setError("Please paste a property link.");
       return;
     }
 
     setLoading(true);
     setError("");
-    setPdfBlob(null);
     setPdfUrl("");
 
     try {
@@ -46,7 +45,6 @@ function App() {
 
       const blob = await pdfRes.blob();
       const url = URL.createObjectURL(blob);
-      setPdfBlob(blob);
       setPdfUrl(url);
     } catch (err) {
       console.error(err);
@@ -57,11 +55,10 @@ function App() {
   };
 
   const handleDownload = () => {
-    if (!pdfBlob) return;
-    const link = document.createElement("a");
-    link.href = pdfUrl;
-    link.download = "brochure.pdf";
-    link.click();
+    const linkEl = document.createElement("a");
+    linkEl.href = pdfUrl;
+    linkEl.download = "brochure.pdf";
+    linkEl.click();
   };
 
   return (
@@ -85,12 +82,7 @@ function App() {
       {pdfUrl && (
         <div style={{ marginTop: "2rem" }}>
           <h2>Preview</h2>
-          <iframe
-            src={pdfUrl}
-            width="100%"
-            height="500px"
-            title="Brochure Preview"
-          />
+          <PDFViewer fileUrl={pdfUrl} />
           <button
             onClick={handleDownload}
             style={{ marginTop: "1rem", padding: "0.5rem 1rem" }}

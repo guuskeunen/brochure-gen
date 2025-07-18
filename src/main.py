@@ -15,6 +15,7 @@ from src.render_pages.distance import render_distance_page
 from src.render_pages.amenity import render_amenity_page
 from src.render_pages.interior import render_interior_page
 from src.render_pages.amenities_overview import render_amenities_overview_page
+from src.render_pages.contact_info import render_contact_info_page
 import traceback
 import base64
 from selenium import webdriver
@@ -43,6 +44,16 @@ class LinkRequest(BaseModel):
     url: str
 
 
+class ContactInfo(BaseModel):
+    headshot: Optional[str] = None
+    name: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    agency_name: Optional[str] = None
+    agency_logo: Optional[str] = None
+    agency_website: Optional[str] = None
+
+
 class PropertyRequest(BaseModel):
     title: str
     price: str
@@ -55,6 +66,7 @@ class PropertyRequest(BaseModel):
     lobby_image_url: Optional[str] = None
     amenities: Optional[List[dict]] = None
     interior_image_urls: Optional[List[str]] = None
+    contact: Optional[ContactInfo] = None
 
 
 headers = {
@@ -206,8 +218,8 @@ def generate_brochure_text(data: PropertyRequest) -> str:
     return res.choices[0].message.content.strip()
 
 
-@app.post("/download-pdf")
-def download_pdf(data: PropertyRequest):
+@app.post("/generate-pdf")
+def generate_pdf(data: PropertyRequest):
     if not data:
         print("No data received for PDF generation.")
         raise HTTPException(400, "No data received.")
@@ -286,6 +298,10 @@ def render_full_brochure(data: PropertyRequest) -> str:
                     amenities_overview_title=amenities,
                 )
             )
+
+        # Add contact info page
+        if data.contact:
+            pages.append(render_contact_info_page(contact=data.contact))
 
         # More pages? Just add here
 

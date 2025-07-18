@@ -1,11 +1,23 @@
 import React, { useState } from "react";
 import PDFViewer from "./components/PDFViewer";
+import ContactInfoSection from "./components/ContactInfoSection";
 
 function App() {
   const [link, setLink] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [pdfUrl, setPdfUrl] = useState("");
+
+  // Add state for contact info to send to backend
+  const [contact, setContact] = useState({
+    headshot: "",
+    name: "",
+    phone: "",
+    email: "",
+    agency_name: "",
+    agency_logo: "",
+    agency_website: "",
+  });
 
   const handleGenerate = async () => {
     if (!link.trim()) {
@@ -34,9 +46,13 @@ function App() {
       if (!textRes.ok) throw new Error("Text generation failed");
       const { brochure_text } = await textRes.json();
 
-      const combinedData = { ...extractedData, brochure_text };
+      const combinedData = {
+        ...extractedData,
+        brochure_text,
+        contact, // include contact info
+      };
 
-      const pdfRes = await fetch("http://localhost:8000/download-pdf", {
+      const pdfRes = await fetch("http://localhost:8000/generate-pdf", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(combinedData),
@@ -62,8 +78,12 @@ function App() {
   };
 
   return (
-    <div style={{ padding: "2rem", maxWidth: "600px", margin: "auto" }}>
+    <div style={{ padding: "2rem", maxWidth: "800px", margin: "auto" }}>
       <h1>AI Brochure Generator</h1>
+
+      <ContactInfoSection contact={contact} setContact={setContact} />
+
+      <h2 className="text-lg font-semibold mb-4">Listing link</h2>
       <input
         type="text"
         value={link}

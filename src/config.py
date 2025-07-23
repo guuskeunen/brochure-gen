@@ -18,3 +18,15 @@ REELLY_HEADERS = {
     "accept": "application/json",
     "X-API-Key": REELLY_API_KEY,
 }
+
+BAYUT_API_KEY = os.getenv("BAYUT_API_KEY")
+if not BAYUT_API_KEY:
+    raise ValueError("BAYUT_API_KEY is not set in environment or .env")
+
+BAYUT_API_HOST = "bayut-api1.p.rapidapi.com"
+BAYUT_BASE_URL = f"https://{BAYUT_API_HOST}"
+
+BAYUT_HEADERS = {
+    "x-rapidapi-key": BAYUT_API_KEY,
+    "x-rapidapi-host": BAYUT_API_HOST,
+}

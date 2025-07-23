@@ -91,6 +91,6 @@ class ReellyExtractor:
             brochure_text=description,
             distances=distances,
             amenities=amenities,
-            interior_image_urls=interior_image_urls,
+            image_urls=interior_image_urls,
             contact=None,  # Optional, left as None unless extracted elsewhere
         )

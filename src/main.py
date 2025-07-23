@@ -16,7 +16,7 @@ import traceback
 import tempfile
 from playwright.sync_api import sync_playwright
 from src.extractors.base import get_extractor_for_url
-from src.shared_models import PropertyRequest, ContactInfo
+from src.shared_models import PropertyRequest
 from src.config import OPENAI_API_KEY
 
 app = FastAPI()
@@ -33,29 +33,6 @@ app.add_middleware(
 
 class LinkRequest(BaseModel):
     url: str
-
-
-class ContactInfo(BaseModel):
-    headshot: Optional[str] = None
-    name: Optional[str] = None
-    phone: Optional[str] = None
-    email: Optional[str] = None
-    agency_name: Optional[str] = None
-    agency_logo: Optional[str] = None
-    agency_website: Optional[str] = None
-
-
-class PropertyRequest(BaseModel):
-    title: str
-    price: str
-    location: str
-    features: Optional[List[str]] = None
-    hero_image_url: Optional[str] = None
-    brochure_text: Optional[str] = None
-    distances: Optional[List[dict]] = None
-    amenities: Optional[List[dict]] = None
-    interior_image_urls: Optional[List[str]] = None
-    contact: Optional[ContactInfo] = None
 
 
 @app.post("/extract")
@@ -143,8 +120,8 @@ def render_full_brochure(data: PropertyRequest) -> str:
         #     )
 
         # Add interior pages
-        if data.interior_image_urls:
-            for interior_image_url in data.interior_image_urls:
+        if data.image_urls:
+            for interior_image_url in data.image_urls:
                 pages.append(
                     render_interior_page(interior_image_url=interior_image_url)
                 )

@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 from fastapi import HTTPException
 from src.extractors.reelly import ReellyExtractor
 from src.shared_models import PropertyRequest
+from src.extractors.bayut import BayutExtractor
 
 
 class Extractor(ABC):
@@ -14,5 +15,7 @@ def get_extractor_for_url(url: str) -> Extractor:
 
     if "reelly" in url or "railway" in url:
         return ReellyExtractor()
+    if "bayut" in url:
+        return BayutExtractor()
 
     raise HTTPException(status_code=400, detail="Unsupported source URL")

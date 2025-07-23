@@ -17,5 +17,5 @@ class PropertyRequest(BaseModel):
     brochure_text: Optional[str] = None
     distances: Optional[List[dict]] = None
     amenities: Optional[List[dict]] = None
-    interior_image_urls: Optional[List[str]] = None
+    image_urls: Optional[List[str]] = None
     contact: Optional[ContactInfo] = None

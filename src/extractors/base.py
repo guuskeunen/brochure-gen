@@ -1,0 +1,18 @@
+from abc import ABC, abstractmethod
+from fastapi import HTTPException
+from src.extractors.reelly import ReellyExtractor
+from src.shared_models import PropertyRequest
+
+
+class Extractor(ABC):
+    @abstractmethod
+    def extract(self, url: str) -> PropertyRequest: ...
+
+
+def get_extractor_for_url(url: str) -> Extractor:
+    url = url.lower()
+
+    if "reelly" in url or "railway" in url:
+        return ReellyExtractor()
+
+    raise HTTPException(status_code=400, detail="Unsupported source URL")

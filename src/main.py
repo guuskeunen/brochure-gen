@@ -1,6 +1,4 @@
 import os
-import json
-import requests
 from dotenv import load_dotenv
 from typing import List, Optional
 from fastapi import FastAPI, HTTPException
@@ -8,8 +6,6 @@ from fastapi.responses import Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from openai import OpenAI
-
-# from weasyprint import HTML
 from src.render_pages.intro import render_intro_page
 from src.render_pages.distance import render_distance_page
 from src.render_pages.amenity import render_amenity_page
@@ -17,16 +13,11 @@ from src.render_pages.interior import render_interior_page
 from src.render_pages.amenities_overview import render_amenities_overview_page
 from src.render_pages.contact_info import render_contact_info_page
 import traceback
-import base64
-from selenium import webdriver
-from selenium.webdriver.chrome.options import Options
 import tempfile
-
-load_dotenv()
-
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-if not OPENAI_API_KEY:
-    raise RuntimeError("OPENAI_API_KEY not set")
+from playwright.sync_api import sync_playwright
+from src.extractors.base import get_extractor_for_url
+from src.shared_models import PropertyRequest, ContactInfo
+from src.config import OPENAI_API_KEY
 
 app = FastAPI()
 client = OpenAI(api_key=OPENAI_API_KEY)
@@ -58,125 +49,19 @@ class PropertyRequest(BaseModel):
     title: str
     price: str
     location: str
-    features: List[str]
+    features: Optional[List[str]] = None
     hero_image_url: Optional[str] = None
     brochure_text: Optional[str] = None
     distances: Optional[List[dict]] = None
-    distance_image_url: Optional[str] = None
-    lobby_image_url: Optional[str] = None
     amenities: Optional[List[dict]] = None
     interior_image_urls: Optional[List[str]] = None
     contact: Optional[ContactInfo] = None
 
 
-headers = {
-    "accept": "application/json",
-    "X-API-Key": "reelly-682aec0a-lZrRJKuUhhm5XSENG3zeptXTRwhW5ZtJ",
-}
-
-
 @app.post("/extract")
 def extract_data(link: LinkRequest):
-    res = requests.get(link.url, headers=headers)
-    if not res.ok:
-        print("Failed to fetch Reelly data:", res.status_code, res.text)
-        raise HTTPException(status_code=500, detail="Failed to fetch Reelly data")
-
-    try:
-        data = res.json()
-    except json.JSONDecodeError:
-        print("Invalid JSON from Reelly:", res.text)
-        raise HTTPException(status_code=500, detail="Invalid JSON from Reelly")
-
-    title = data.get("name") or "Untitled"
-    location = data.get("area") or "Unknown"
-
-    price = (
-        f"{data.get('price_currency', '')} {data.get('min_price', 'N/A')}"
-        if data.get("min_price") is not None
-        else "Price not available"
-    )
-
-    # Safe nested building description
-    description = ""
-    buildings = data.get("buildings", [])
-    if (
-        isinstance(buildings, list)
-        and len(buildings) > 0
-        and isinstance(buildings[0], list)
-        and len(buildings[0]) > 0
-        and isinstance(buildings[0][0], dict)
-    ):
-        description = buildings[0][0].get("Description", "")
-
-    furnishing = data.get("furnishing", "Not specified")
-
-    # Facilities (raw names)
-    amenities_raw = data.get("facilities", [])
-    amenities_names = [f.get("name", "") for f in amenities_raw if isinstance(f, dict)]
-
-    features = [
-        description,
-        f"Furnishing: {furnishing}",
-        "Facilities: " + ", ".join(amenities_names),
-    ]
-
-    # Hero image
-    hero_image_url = ""
-    architecture = data.get("architecture", [])
-    if isinstance(architecture, list) and len(architecture) > 0:
-        hero_image_url = architecture[0].get("url", "")
-
-    # Distances
-    map_points = data.get("map_points", [])
-    distances = []
-    for point in map_points:
-        if isinstance(point, dict) and "name" in point and "distance_km" in point:
-            distances.append(
-                {"name": point["name"], "distance": f"{point['distance_km']} km"}
-            )
-
-    # Master plan
-    master_image_url = ""
-    master_plan = data.get("master_plan", [])
-    if isinstance(master_plan, list) and len(master_plan) > 0:
-        master_image_url = master_plan[0].get("url", "")
-
-    # Lobby image
-    lobby_image_url = ""
-    lobby = data.get("lobby", [])
-    if isinstance(lobby, list) and len(lobby) > 0 and isinstance(lobby[0], dict):
-        lobby_image_url = lobby[0].get("url", "")
-
-    # Amenity blocks with images
-    amenities = []
-    for amenity in amenities_raw:
-        if not isinstance(amenity, dict):
-            continue
-        amenity_title = amenity.get("name", "").strip()
-        image_url = amenity.get("image", {}).get("url", "")
-        if amenity_title and image_url:
-            amenities.append({"title": amenity_title, "url": image_url})
-
-    # Interior images
-    interior_image_urls = [
-        img.get("url", "")
-        for img in data.get("interior", [])
-        if isinstance(img, dict) and "url" in img
-    ]
-
-    return {
-        "title": title,
-        "location": location,
-        "price": price,
-        "features": features,
-        "hero_image_url": hero_image_url,
-        "distances": distances,
-        "distance_image_url": master_image_url,
-        "lobby_image_url": lobby_image_url,
-        "amenities": amenities,
-        "interior_image_urls": interior_image_urls,
-    }
+    extractor = get_extractor_for_url(link.url)
+    return extractor.extract(link.url)
 
 
 @app.post("/generate-text")
@@ -227,8 +112,7 @@ def generate_pdf(data: PropertyRequest):
         html = render_full_brochure(data).replace(
             "<!--NEWPAGE-->", '<p style="page-break-after: always;"></p>'
         )
-        pdf_bytes = render_pdf_with_selenium(html)
-        # pdf_bytes = HTML(string=html).write_pdf()
+        pdf_bytes = render_pdf_with_playwright(html)
         return Response(content=pdf_bytes, media_type="application/pdf")
     except Exception as e:
         print("🛑 ERROR in download_pdf:", e)
@@ -250,13 +134,13 @@ def render_full_brochure(data: PropertyRequest) -> str:
             )
         )
 
-        # Add distance page
-        if data.distances and data.distance_image_url:
-            pages.append(
-                render_distance_page(
-                    distances=data.distances, distance_image_url=data.distance_image_url
-                )
-            )
+        # # Add distance page
+        # if data.distances and data.distance_image_url:
+        #     pages.append(
+        #         render_distance_page(
+        #             distances=data.distances, distance_image_url=data.distance_image_url
+        #         )
+        #     )
 
         # Add interior pages
         if data.interior_image_urls:
@@ -265,39 +149,39 @@ def render_full_brochure(data: PropertyRequest) -> str:
                     render_interior_page(interior_image_url=interior_image_url)
                 )
 
-        # Add lobby page
-        if data.lobby_image_url:
-            pages.append(
-                render_amenity_page(
-                    amenity_image_url=data.lobby_image_url,
-                    amenity_title="Lobby",
-                )
-            )
+        # # Add lobby page
+        # if data.lobby_image_url:
+        #     pages.append(
+        #         render_amenity_page(
+        #             amenity_image_url=data.lobby_image_url,
+        #             amenity_title="Lobby",
+        #         )
+        #     )
 
-        # Add amenity page(s)
-        if data.amenities:
-            for amenitiy in data.amenities:
-                if amenitiy.get("url") and amenitiy.get("title"):
-                    pages.append(
-                        render_amenity_page(
-                            amenity_image_url=amenitiy["url"],
-                            amenity_title=amenitiy["title"],
-                        )
-                    )
+        # # Add amenity page(s)
+        # if data.amenities:
+        #     for amenitiy in data.amenities:
+        #         if amenitiy.get("url") and amenitiy.get("title"):
+        #             pages.append(
+        #                 render_amenity_page(
+        #                     amenity_image_url=amenitiy["url"],
+        #                     amenity_title=amenitiy["title"],
+        #                 )
+        #             )
 
-        # Add amenities overview page
-        if data.amenities:
-            amenities = [amenity["title"] for amenity in data.amenities]
-            amenities_image_url = data.amenities[0].get(
-                "url"
-            )  # use first amenity image as overview
+        # # Add amenities overview page
+        # if data.amenities:
+        #     amenities = [amenity["title"] for amenity in data.amenities]
+        #     amenities_image_url = data.amenities[0].get(
+        #         "url"
+        #     )  # use first amenity image as overview
 
-            pages.append(
-                render_amenities_overview_page(
-                    amenities_overview_image_url=amenities_image_url,
-                    amenities_overview_title=amenities,
-                )
-            )
+        #     pages.append(
+        #         render_amenities_overview_page(
+        #             amenities_overview_image_url=amenities_image_url,
+        #             amenities_overview_title=amenities,
+        #         )
+        #     )
 
         # Add contact info page
         if data.contact:
@@ -344,38 +228,40 @@ def render_full_brochure(data: PropertyRequest) -> str:
         raise
 
 
-def render_pdf_with_selenium(html_content: str) -> bytes:
-
+def render_pdf_with_playwright(html_content: str) -> bytes:
+    # Write the HTML content to a temporary file
     with tempfile.NamedTemporaryFile(
         delete=False, suffix=".html", mode="w", encoding="utf-8"
     ) as f:
         html_path = f.name
         f.write(html_content)
 
-    chrome_options = Options()
-    chrome_options.add_argument("--headless")
-    chrome_options.add_argument("--disable-gpu")
-    chrome_options.add_argument("--no-sandbox")
-    chrome_options.add_argument("--disable-dev-shm-usage")
+    # Use Playwright to open the file and generate a PDF
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        context = browser.new_context()
+        page = context.new_page()
 
-    driver = webdriver.Chrome(options=chrome_options)
-    driver.get("file://" + os.path.abspath(html_path))
+        # Open the local HTML file
+        page.goto("file://" + os.path.abspath(html_path))
 
-    pdf_data = driver.execute_cdp_cmd(
-        "Page.printToPDF",
-        {
-            "printBackground": True,
-            "paperWidth": 8.27,  # A4 width in inches
-            "paperHeight": 11.69,  # A4 height in inches
-            "marginTop": 0.4,
-            "marginBottom": 0.4,
-            "marginLeft": 0.4,
-            "marginRight": 0.4,
-            "scale": 1.0,
-        },
-    )
-    # pdf_data = driver.execute_cdp_cmd("Page.printToPDF", {"printBackground": True})
-    driver.quit()
+        # Wait for page to fully load
+        page.wait_for_load_state("networkidle")
+
+        # Create PDF with A4 layout
+        pdf_bytes = page.pdf(
+            format="A4",
+            print_background=True,
+            margin={
+                "top": "0.4in",
+                "bottom": "0.4in",
+                "left": "0.4in",
+                "right": "0.4in",
+            },
+            scale=1.0,
+        )
+
+        browser.close()
+
     os.remove(html_path)
-
-    return base64.b64decode(pdf_data["data"])
+    return pdf_bytes

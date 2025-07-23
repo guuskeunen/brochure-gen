@@ -7,7 +7,12 @@
 - ~~use seperate jinja environments for each page/section~~
 - ~~data validity check in extract data~~
 - how to fetch data from websites?
-- agency + agent info
+- ~~agency + agent info~~
+- font selector
+- color scheme selector
+- Hero page 1.
+- Visual details 2.
+- File image compression max. 2MB
 - also see `Deployment`
 
 ## V1
@@ -33,12 +38,14 @@ project-root/
 - user authorization
 - paywall based on usage limits
 - add more templates
-- font selector
-- color scheme selector
 - dashboard: rendered pdfs
 - file and input sanitization
 - multi-language support
 - share WhatsApp, email etc.
+- WhatsApp QR code
+- overwrite to add pictures, location, title, description manually instead of link
+- upload pdf with branding info: font, colors etc.
+- upload brochure/listing info pdf, use this info to make a nicer one
 
 ## Nice to have
 

@@ -18,4 +18,5 @@ def get_extractor_for_url(url: str) -> Extractor:
     if "bayut" in url:
         return BayutExtractor()
 
+    print("🛑 ERROR: Unsupported URL for extraction:", url)
     raise HTTPException(status_code=400, detail="Unsupported source URL")

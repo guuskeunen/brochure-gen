@@ -4,7 +4,8 @@ import requests
 import re
 from fastapi import HTTPException
 from src.config import BAYUT_BASE_URL, BAYUT_HEADERS
-from src.shared_models import PropertyRequest
+from src.shared_models import PropertyRequest, PropertyDetails
+from datetime import datetime
 
 
 class BayutExtractor:
@@ -15,6 +16,7 @@ class BayutExtractor:
     def extract(self, url: str) -> PropertyRequest:
         property_id = self._extract_property_id(url)
         if not property_id:
+            print("🛑 ERROR: Invalid Bayut URL:", url)
             raise HTTPException(status_code=400, detail="Invalid Bayut URL")
 
         endpoint = f"/property/{property_id}"
@@ -25,15 +27,24 @@ class BayutExtractor:
             response.raise_for_status()
             data = response.json()
         except requests.RequestException as e:
+            print("🛑 ERROR in Bayut API request:", e)
             raise HTTPException(
                 status_code=500, detail=f"Bayut API request failed: {e}"
             )
         except ValueError:
+            print("🛑 ERROR in Bayut API response parsing:", response.text)
             raise HTTPException(status_code=500, detail="Invalid JSON from Bayut")
 
         # Extract data fields
         title = data.get("title", "Untitled")
-        price = f"AED {data.get('price', 'N/A')}"
+
+        raw_value = data.get("price", "N/A")
+
+        try:
+            price_number = float(raw_value)
+            price = f"AED {int(price_number):,}"
+        except (ValueError, TypeError):
+            price = "N/A"
 
         location_obj = data.get("location", {})
         location_parts = []
@@ -61,6 +72,34 @@ class BayutExtractor:
                 items = group.get("items", [])
                 features.extend([item for item in items if isinstance(item, str)])
 
+        details_raw = data.get("details", {})
+        completion_raw = details_raw.get("completion_details", {})
+        area_raw = data.get("area", {})
+        area_val = area_raw.get("built_up")
+        area_unit = area_raw.get("unit", "")
+
+        # Format completion date as "QX YYYY" or "N/A"
+        raw_date = completion_raw.get("completion_date")
+        try:
+            parsed_date = (
+                datetime.strptime(raw_date, "%Y-%m-%d %H:%M:%S") if raw_date else None
+            )
+            if parsed_date:
+                month = parsed_date.month
+                quarter = (month - 1) // 3 + 1
+                formatted_date = f"Q{quarter} {parsed_date.year}"
+            else:
+                formatted_date = "N/A"
+        except Exception:
+            formatted_date = "N/A"
+
+        details = PropertyDetails(
+            bedrooms=details_raw.get("bedrooms") or None,
+            bathrooms=details_raw.get("bathrooms") or None,
+            area=f"{int(float(area_val))} {area_unit}".strip() if area_val else None,
+            completion_date=formatted_date,
+        )
+
         return PropertyRequest(
             title=title,
             price=price,
@@ -72,6 +111,7 @@ class BayutExtractor:
             amenities=None,
             image_urls=image_urls,
             contact=None,
+            details=details,
         )
 
     def _extract_property_id(self, url: str) -> str:

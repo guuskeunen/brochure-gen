@@ -1,4 +1,3 @@
-import os
 from dotenv import load_dotenv
 from typing import List, Optional
 from fastapi import FastAPI, HTTPException
@@ -13,11 +12,11 @@ from src.render_pages.interior import render_interior_page
 from src.render_pages.amenities_overview import render_amenities_overview_page
 from src.render_pages.contact_info import render_contact_info_page
 import traceback
-import tempfile
 from playwright.sync_api import sync_playwright
 from src.extractors.base import get_extractor_for_url
 from src.shared_models import PropertyRequest
-from src.config import OPENAI_API_KEY
+from src.config import OPENAI_API_KEY, GOOGLE_FONTS_API_KEY
+from src.render_pages.utils import render_page_with_layout
 
 app = FastAPI()
 client = OpenAI(api_key=OPENAI_API_KEY)
@@ -35,6 +34,11 @@ class LinkRequest(BaseModel):
     url: str
 
 
+@app.get("/api/google-fonts-key")
+def get_google_fonts_key():
+    return {"key": GOOGLE_FONTS_API_KEY}
+
+
 @app.post("/extract")
 def extract_data(link: LinkRequest):
     extractor = get_extractor_for_url(link.url)
@@ -45,7 +49,14 @@ def extract_data(link: LinkRequest):
 def generate_text(data: PropertyRequest):
     try:
         brochure_text = generate_brochure_text(data)
-        return {"brochure_text": brochure_text}
+        clean_title = generate_clean_title(data)
+        clean_location = generate_clean_location(data)
+
+        return {
+            "brochure_text": brochure_text,
+            "clean_title": clean_title,
+            "clean_location": clean_location,
+        }
     except Exception as e:
         print("🛑 ERROR in generate_text:", e)
         raise HTTPException(status_code=500, detail=str(e))
@@ -80,11 +91,65 @@ def generate_brochure_text(data: PropertyRequest) -> str:
     return res.choices[0].message.content.strip()
 
 
+def generate_clean_title(data: PropertyRequest) -> str:
+    prompt = f"""
+    Rewrite the following property title into a short, attractive real estate listing title. 
+    Remove marketing fluff like "High ROI", "Ready Soon", or "Investment".
+    Remove any unnecessary details or mention of the location.
+    Keep it under 10 words and avoid using all caps.
+
+    Original title: "{data.title}"
+    Location: "{data.location}"
+    Features: {', '.join(data.features or [])}
+    """
+
+    res = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {"role": "system", "content": "You are a real estate copywriting expert."},
+            {"role": "user", "content": prompt},
+        ],
+        temperature=0.6,
+    )
+    return res.choices[0].message.content.strip()
+
+
+def generate_clean_location(data: PropertyRequest) -> str:
+    prompt = f"""
+    Simplify the following real estate property location for use in a brochure headline or title. 
+    Keep only the most recognizable elements (like building name, area, and city). Remove redundant or overly detailed parts.
+
+    Original location: "{data.location}"
+    """
+
+    res = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {
+                "role": "system",
+                "content": "You are a real estate location formatting assistant.",
+            },
+            {"role": "user", "content": prompt},
+        ],
+        temperature=0.4,
+    )
+    return res.choices[0].message.content.strip()
+
+
 @app.post("/generate-pdf")
 def generate_pdf(data: PropertyRequest):
     if not data:
         print("No data received for PDF generation.")
         raise HTTPException(400, "No data received.")
+
+    # Normalize agency website cleanly
+    if (
+        hasattr(data.contact, "agency_website")
+        and data.contact.agency_website
+        and not data.contact.agency_website.startswith("http")
+    ):
+        data.contact.agency_website = "https://" + data.contact.agency_website
+
     try:
         html = render_full_brochure(data).replace(
             "<!--NEWPAGE-->", '<p style="page-break-after: always;"></p>'
@@ -92,7 +157,7 @@ def generate_pdf(data: PropertyRequest):
         pdf_bytes = render_pdf_with_playwright(html)
         return Response(content=pdf_bytes, media_type="application/pdf")
     except Exception as e:
-        print("🛑 ERROR in download_pdf:", e)
+        print("🛑 ERROR in generate_pdf:", e)
         error_detail = f"{str(e)}\n{traceback.format_exc()}"
         raise HTTPException(status_code=500, detail=error_detail)
 
@@ -103,11 +168,20 @@ def render_full_brochure(data: PropertyRequest) -> str:
     try:
         # Add intro
         pages.append(
-            render_intro_page(
-                intro_title=data.title,
-                intro_features=data.features,
-                intro_brochure_text=data.brochure_text or "",
-                intro_image_url=data.hero_image_url,
+            render_page_with_layout(
+                "intro_page.html.j2",
+                {
+                    "intro_contact": data.contact,
+                    "intro_title": data.clean_title,
+                    "intro_features": data.features,
+                    "intro_brochure_text": data.brochure_text or "",
+                    "intro_image_url": data.hero_image_url,
+                    "intro_location": data.clean_location,
+                    "intro_price": data.price,
+                    "intro_details": data.details,
+                },
+                font_name=data.font_name,
+                brand_color=data.brand_color,
             )
         )
 
@@ -119,12 +193,12 @@ def render_full_brochure(data: PropertyRequest) -> str:
         #         )
         #     )
 
-        # Add interior pages
-        if data.image_urls:
-            for interior_image_url in data.image_urls:
-                pages.append(
-                    render_interior_page(interior_image_url=interior_image_url)
-                )
+        # # Add interior pages
+        # if data.image_urls:
+        #     for interior_image_url in data.image_urls:
+        #         pages.append(
+        #             render_interior_page(interior_image_url=interior_image_url)
+        #         )
 
         # # Add lobby page
         # if data.lobby_image_url:
@@ -160,15 +234,11 @@ def render_full_brochure(data: PropertyRequest) -> str:
         #         )
         #     )
 
-        # Add contact info page
-        if data.contact:
-            pages.append(render_contact_info_page(contact=data.contact))
+        # # Add contact info page
+        # if data.contact:
+        #     pages.append(render_contact_info_page(contact=data.contact))
 
         # More pages? Just add here
-
-        # final_html = "<!--NEWPAGE-->".join(pages)
-        # print("✅ Added HTML pages with final HTML length:", len(final_html))
-        # return final_html
 
         # Join sections with clean page-breaks
         content = '<div class="page-break"></div>'.join(pages)
@@ -180,7 +250,7 @@ def render_full_brochure(data: PropertyRequest) -> str:
         <head>
             <style>
                 @page {{
-                    size: A4 landscape;
+                    size: 640px auto;
                     margin: 0;
                 }}
                 html, body {{
@@ -206,39 +276,42 @@ def render_full_brochure(data: PropertyRequest) -> str:
 
 
 def render_pdf_with_playwright(html_content: str) -> bytes:
-    # Write the HTML content to a temporary file
+    import tempfile, os
+    from playwright.sync_api import sync_playwright
+
     with tempfile.NamedTemporaryFile(
         delete=False, suffix=".html", mode="w", encoding="utf-8"
     ) as f:
         html_path = f.name
         f.write(html_content)
 
-    # Use Playwright to open the file and generate a PDF
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        context = browser.new_context()
-        page = context.new_page()
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(
+                headless=True,
+                args=[
+                    "--no-sandbox",
+                    "--disable-dev-shm-usage",
+                    "--disable-gpu",
+                    "--disable-software-rasterizer",
+                ],
+            )
+            context = browser.new_context()
+            page = context.new_page()
 
-        # Open the local HTML file
-        page.goto("file://" + os.path.abspath(html_path))
+            # ✅ SAFER: load HTML via file:// URL to avoid memory crashes
+            page.goto(f"file://{html_path}", wait_until="load")
 
-        # Wait for page to fully load
-        page.wait_for_load_state("networkidle")
+            content_height = page.evaluate("() => document.body.scrollHeight")
+            pdf_bytes = page.pdf(
+                width="640px",
+                height=f"{content_height}px",
+                print_background=True,
+                margin={"top": "0in", "bottom": "0in", "left": "0in", "right": "0in"},
+                scale=1.0,
+            )
 
-        # Create PDF with A4 layout
-        pdf_bytes = page.pdf(
-            format="A4",
-            print_background=True,
-            margin={
-                "top": "0.4in",
-                "bottom": "0.4in",
-                "left": "0.4in",
-                "right": "0.4in",
-            },
-            scale=1.0,
-        )
-
-        browser.close()
-
-    os.remove(html_path)
-    return pdf_bytes
+            browser.close()
+        return pdf_bytes
+    finally:
+        os.remove(html_path)

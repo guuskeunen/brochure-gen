@@ -1,7 +1,18 @@
 export default function ContactInfoSection({ contact, setContact }) {
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setContact((prev) => ({ ...prev, [name]: value }));
+
+    setContact((prev) => {
+      const updated = { ...prev, [name]: value };
+
+      // If phone is updated, also update WhatsApp link
+      if (name === "phone") {
+        const cleaned = value.replace(/\D/g, ""); // Remove non-digits
+        updated.whatsapp_link = cleaned ? `https://wa.me/${cleaned}` : "";
+      }
+
+      return updated;
+    });
   };
 
   const handleImageUpload = (e, field) => {
@@ -73,18 +84,6 @@ export default function ContactInfoSection({ contact, setContact }) {
             type="file"
             accept="image/*"
             onChange={(e) => handleImageUpload(e, "agency_logo")}
-            className="w-full border rounded p-2"
-          />
-        </div>
-
-        {/* Agency Name */}
-        <div className="col-span-1">
-          <label className="block mb-1 text-sm font-medium">Agency Name</label>
-          <input
-            type="text"
-            name="agency_name"
-            value={contact.agency_name}
-            onChange={handleChange}
             className="w-full border rounded p-2"
           />
         </div>

@@ -1,7 +1,7 @@
 import requests
 import json
 from fastapi import HTTPException
-from src.shared_models import PropertyRequest
+from src.shared_models import PropertyRequest, PropertyDetails
 from src.config import REELLY_HEADERS
 
 
@@ -82,6 +82,38 @@ class ReellyExtractor:
             if isinstance(img, dict) and "url" in img
         ]
 
+        # Extract basic unit info from first available unit block
+        unit_blocks = data.get("unit_blocks", [])
+        bedrooms = None
+        bathrooms = None
+        area = None
+
+        # Use the first valid unit block (you can enhance this later)
+        for block in unit_blocks:
+            name = block.get("name", "").lower()
+            if "studio" in name:
+                bedrooms = 0
+            elif "1 bedroom" in name:
+                bedrooms = 1
+            elif "2 bedroom" in name:
+                bedrooms = 2
+            elif "1.5 bedroom" in name or "1,5 bedroom" in name:
+                bedrooms = 1.5
+            elif "2.5 bedroom" in name or "2,5 bedroom" in name:
+                bedrooms = 2.5
+
+            area = block.get("units_area_from_m2")
+            if bedrooms is not None:
+                break  # Use the first matched unit block
+
+        # Build Details model
+        details = PropertyDetails(
+            bedrooms=bedrooms,
+            bathrooms=None,  # Not available in Reelly data directly
+            area=str(area) if area else None,
+            completion_date=data.get("completion_datetime"),
+        )
+
         return PropertyRequest(
             title=title,
             price=price,
@@ -93,4 +125,5 @@ class ReellyExtractor:
             amenities=amenities,
             image_urls=interior_image_urls,
             contact=None,  # Optional, left as None unless extracted elsewhere
+            details=details,
         )

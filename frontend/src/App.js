@@ -1,20 +1,23 @@
 import React, { useState } from "react";
 import PDFViewer from "./components/PDFViewer";
 import ContactInfoSection from "./components/ContactInfoSection";
+import FontSelector from "./components/FontSelector";
+import BrandColorSelector from "./components/BrandColorSelector";
 
 function App() {
   const [link, setLink] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [pdfUrl, setPdfUrl] = useState("");
+  const [fontName, setFontName] = useState("Roboto");
+  const [brandColor, setBrandColor] = useState("#444444");
 
-  // Add state for contact info to send to backend
   const [contact, setContact] = useState({
     headshot: "",
     name: "",
     phone: "",
+    whatsapp_link: "",
     email: "",
-    agency_name: "",
     agency_logo: "",
     agency_website: "",
   });
@@ -44,12 +47,17 @@ function App() {
         body: JSON.stringify(extractedData),
       });
       if (!textRes.ok) throw new Error("Text generation failed");
-      const { brochure_text } = await textRes.json();
+      const { brochure_text, clean_title, clean_location } =
+        await textRes.json();
 
       const combinedData = {
         ...extractedData,
         brochure_text,
-        contact, // include contact info
+        clean_title,
+        clean_location,
+        contact,
+        font_name: fontName,
+        brand_color: brandColor,
       };
 
       const pdfRes = await fetch("http://localhost:8000/generate-pdf", {
@@ -82,6 +90,8 @@ function App() {
       <h1>AI Brochure Generator</h1>
 
       <ContactInfoSection contact={contact} setContact={setContact} />
+      <FontSelector value={fontName} onChange={setFontName} />
+      <BrandColorSelector value={brandColor} onChange={setBrandColor} />
 
       <h2 className="text-lg font-semibold mb-4">Listing link</h2>
       <input

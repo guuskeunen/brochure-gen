@@ -30,3 +30,7 @@ BAYUT_HEADERS = {
     "x-rapidapi-key": BAYUT_API_KEY,
     "x-rapidapi-host": BAYUT_API_HOST,
 }
+
+GOOGLE_FONTS_API_KEY = os.getenv("GOOGLE_FONTS_API_KEY")
+if not GOOGLE_FONTS_API_KEY:
+    raise ValueError("GOOGLE_FONTS_API_KEY is not set in environment or .env")

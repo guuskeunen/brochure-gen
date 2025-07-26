@@ -7,7 +7,7 @@
 - Property highlights/description (optional)
 - Upload hero image
 - Upload 2-4 images
-- Upload floor plan
+- Upload floor plan (optional?)
 - Upload optional logo
 - Choose brand color + font (optional)
 

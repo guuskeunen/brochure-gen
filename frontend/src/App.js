@@ -41,18 +41,21 @@ function App() {
       if (!extractRes.ok) throw new Error("Extract failed");
       const extractedData = await extractRes.json();
 
-      const textRes = await fetch("http://localhost:8000/generate-text", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(extractedData),
-      });
-      if (!textRes.ok) throw new Error("Text generation failed");
-      const { brochure_text, clean_title, clean_location } =
-        await textRes.json();
+      const textRes = await fetch(
+        "http://localhost:8000/generate-description",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(extractedData),
+        }
+      );
+      if (!textRes.ok)
+        throw new Error("Property description generation failed");
+      const { description, clean_title, clean_location } = await textRes.json();
 
       const combinedData = {
         ...extractedData,
-        brochure_text,
+        description,
         clean_title,
         clean_location,
         contact,

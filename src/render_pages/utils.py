@@ -23,14 +23,10 @@ def render_page(template_name: str, context: dict) -> str:
 def render_page_with_layout(
     template_name: str,
     context: dict,
-    font_name: str = "Roboto",
     brand_color: str = "#000000",
 ) -> str:
-    """Render a page with shared layout, font styling, and brand color."""
-    font_url = f"https://fonts.googleapis.com/css2?family={font_name.replace(' ', '+')}&display=swap"
+    """Render a page with shared layout and brand color."""
     base_context = {
-        "font_name": font_name,
-        "font_url": font_url,
         "brand_color": brand_color,
     }
     env = get_fresh_env()

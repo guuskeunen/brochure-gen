@@ -120,7 +120,7 @@ class ReellyExtractor:
             location=location,
             features=features,
             hero_image_url=hero_image_url,
-            brochure_text=description,
+            description=description,
             distances=distances,
             amenities=amenities,
             image_urls=interior_image_urls,

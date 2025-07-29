@@ -1,12 +1,4 @@
-<!-- Inject font from Google Fonts -->
-<link href="{{ font_url }}" rel="stylesheet" />
-
 <style>
-  body {
-    margin: 0;
-    font-family: '{{ font_name }}', sans-serif;
-  }
-
     .brochure {
         width: 640px;
         height: 960px;
@@ -52,7 +44,7 @@
         font-size: 16pt;
         color: #666;
         margin: 0;
-        text-transform: uppercase;
+        text-transform: uppercase;0x
     }
 
     .property-info h1 {
@@ -79,16 +71,23 @@
         gap: 10px 30px;
         font-size: 18pt;
         color: #444;
+        align-items: stretch; /* key for uniform item height */
     }
 
     .feature {
         display: flex;
         align-items: center;
         gap: 8px;
+        flex: 1 1 calc(50% - 15px); /* two items per row with gap */
+        line-height: 1.2;
     }
 
     .icon {
-        font-size: 16pt;
+        font-size: 18pt;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 1em;
         color: {{ brand_color }};
     }
 
@@ -122,6 +121,7 @@
         font-weight: bold;
         font-size: 18pt;
         margin: 10px 0 5px;
+        color: {{ brand_color }};
     }
 
     .agent-phone {
@@ -195,7 +195,7 @@
     }
 </style>
 
-<div class="brochure">
+<div class="brochure-page1">
     <div class="header">
         <div style="display: flex; justify-content: space-between; align-items: center;">
             {% if intro_contact.agency_logo %}
@@ -224,12 +224,17 @@
             <div class="features">
                 {% if intro_details.bedrooms %}
                 <div class="feature">
-                    <span class="icon">{{ get_icon("mdi:bed") | safe }}</span> {{intro_details.bedrooms}} Bedrooms
+                    <span class="icon">{{ get_icon("mdi:bed") | safe }}</span> {{intro_details.bedrooms}} BR
+                </div>
+                {% endif %}
+                {% if intro_details.bathrooms %}
+                <div class="feature">
+                    <span class="icon">{{ get_icon("mdi:shower") | safe }}</span> {{intro_details.bathrooms}} Bath
                 </div>
                 {% endif %}
                 {% if intro_details.area %}
                 <div class="feature">
-                    <span class="icon">{{ get_icon("mdi:ruler-square") | safe }}</span> {{intro_details.area}}
+                    <span class="icon">{{ get_icon("mdi:square-outline") | safe }}</span> {{intro_details.area}}
                 </div>
                 {% endif %}
                 {% if intro_details.completion_date %}

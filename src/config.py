@@ -34,3 +34,7 @@ BAYUT_HEADERS = {
 GOOGLE_FONTS_API_KEY = os.getenv("GOOGLE_FONTS_API_KEY")
 if not GOOGLE_FONTS_API_KEY:
     raise ValueError("GOOGLE_FONTS_API_KEY is not set in environment or .env")
+
+GOOGLE_MAPS_EMBED_API_KEY = os.getenv("GOOGLE_MAPS_EMBED_API_KEY")
+if not GOOGLE_MAPS_EMBED_API_KEY:
+    raise ValueError("GOOGLE_MAPS_EMBED_API_KEY is not set in environment or .env")

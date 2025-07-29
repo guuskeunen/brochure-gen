@@ -11,11 +11,12 @@
 - ~~font selector~~
 - ~~color scheme selector~~
 - ~~Hero page 1.~~
-- Visual details 2.
+- ~~Visual details 2. (property description, embed/static map, banner for CTA with brand color; keep in mind dark/light theme text contrast, divider lines)~~
 - Final file compression max. 5MB?
 - Image file compression uploaded by the user
 - overwrite to add pictures, location, title, description manually instead of link or not???
 - localstorage for contact info
+- small watermark for demo brochures
 - also see `Deployment`
 
 ## V1
@@ -34,14 +35,16 @@
 
 ## Nice to have
 
-- interior image classification using CLIP?
+- interior image classification using CLIP? To determine which images to later on use and label them accordingly.
 - calculate travel time from km to minutes in distances page
 - visual editor to edit pdf output (WYSIWYG)
 
 ## Deployment
 
 - docker image + needed packages
+- what is needed for homebrew or othert related packages?
 - readme.md
 - pull google fonts via script while calling npm install (or docker?)
 - clean up poetry install list
-- update init.py in render_pages or ditch content in there?
+- (Google) API restrictions
+- ~~update init.py in render_pages or ditch content in there?~~

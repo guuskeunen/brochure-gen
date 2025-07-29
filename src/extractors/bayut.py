@@ -4,7 +4,7 @@ import requests
 import re
 from fastapi import HTTPException
 from src.config import BAYUT_BASE_URL, BAYUT_HEADERS
-from src.shared_models import PropertyRequest, PropertyDetails
+from src.shared_models import PropertyRequest, PropertyDetails, Coordinates, Location
 from datetime import datetime
 
 
@@ -39,7 +39,6 @@ class BayutExtractor:
         title = data.get("title", "Untitled")
 
         raw_value = data.get("price", "N/A")
-
         try:
             price_number = float(raw_value)
             price = f"AED {int(price_number):,}"
@@ -47,8 +46,13 @@ class BayutExtractor:
             price = "N/A"
 
         location_obj = data.get("location", {})
-        location_parts = []
+        coordinates_obj = location_obj.get("coordinates", {})
 
+        coordinates = Coordinates(
+            lat=coordinates_obj.get("lat"), lng=coordinates_obj.get("lng")
+        )
+
+        location_parts = []
         for key in ["country", "city", "community", "sub_community", "cluster"]:
             part = location_obj.get(key)
             if isinstance(part, dict):
@@ -56,7 +60,10 @@ class BayutExtractor:
                 if name:
                     location_parts.append(name)
 
-        location = " , ".join(location_parts) if location_parts else "Unknown"
+        location = Location(
+            name=" , ".join(location_parts) if location_parts else "Unknown",
+            coordinates=coordinates,
+        )
 
         description = data.get("description", "").strip()
 
@@ -66,7 +73,6 @@ class BayutExtractor:
 
         amenities_raw = data.get("amenities", [])
         features = []
-
         for group in amenities_raw:
             if isinstance(group, dict):
                 items = group.get("items", [])
@@ -100,18 +106,26 @@ class BayutExtractor:
             completion_date=formatted_date,
         )
 
+        floor_plan_url = None
+        floor_plan_obj = data.get("floor_plan", {})
+        if floor_plan_obj:
+            images_2d = floor_plan_obj.get("2d_images", [])
+            if images_2d and isinstance(images_2d, list):
+                floor_plan_url = images_2d[0]
+
         return PropertyRequest(
             title=title,
             price=price,
             location=location,
             features=features,
             hero_image_url=hero_image_url,
-            brochure_text=description,
+            description=description,
             distances=None,
             amenities=None,
             image_urls=image_urls,
             contact=None,
             details=details,
+            floor_plan_url=floor_plan_url,
         )
 
     def _extract_property_id(self, url: str) -> str:

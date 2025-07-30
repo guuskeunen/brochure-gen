@@ -10,9 +10,11 @@ from src.extractors.base import get_extractor_for_url
 from src.shared_models import PropertyRequest
 from src.config import OPENAI_API_KEY, GOOGLE_FONTS_API_KEY, GOOGLE_MAPS_EMBED_API_KEY
 from src.render_pages.utils import render_page_with_layout
-from src.sort_images import sort_image_urls_by_quality
+from src.image_sorter import sort_image_paths_by_quality
 from src.select_amenities import select_top_amenities
 from src.utils import is_dark
+from src.map_utils import get_static_map_image, get_google_maps_link
+from src.image_utils import compress_property_images, encode_image_base64
 
 app = FastAPI()
 client = OpenAI(api_key=OPENAI_API_KEY)
@@ -158,9 +160,12 @@ def generate_pdf(data: PropertyRequest):
     ):
         data.contact.agency_website = "https://" + data.contact.agency_website
 
-    # Sort image URLs by quality, to ensure the best images are used
-    if data.image_urls:
-        data.sorted_image_urls = sort_image_urls_by_quality(data.image_urls)
+    # Compress and encode images
+    compress_property_images(data)
+
+    # Now sort compressed image paths, to ensure the best images are used
+    if data.image_paths:
+        data.sorted_image_paths = sort_image_paths_by_quality(data.image_paths)
 
     # Sort amenities based on priority, to ensure the most important ones are highlighted
     data.sorted_amenities = select_top_amenities(data.features or [])
@@ -169,12 +174,41 @@ def generate_pdf(data: PropertyRequest):
     if data.brand_color:
         data.dark_text = is_dark(data.brand_color)
 
+    # Prepare Google Maps link and static map image
+    image_bytes = get_static_map_image(
+        data.location.coordinates.lat,
+        data.location.coordinates.lng,
+        GOOGLE_MAPS_EMBED_API_KEY,
+    )
+    data.location.map_image_base64 = "data:image/png;base64," + encode_image_base64(
+        image_bytes
+    )
+    data.location.google_maps_link = get_google_maps_link(
+        data.location.coordinates.lat, data.location.coordinates.lng
+    )
+
     try:
         html = render_full_brochure(data).replace(
             "<!--NEWPAGE-->", '<p style="page-break-after: always;"></p>'
         )
         pdf_bytes = render_pdf_with_playwright(html)
-        return Response(content=pdf_bytes, media_type="application/pdf")
+
+        # 🔽 Write temp file
+        import tempfile
+
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
+            tmp.write(pdf_bytes)
+            input_pdf_path = tmp.name
+
+        # 🔧 Compress
+        output_pdf_path = input_pdf_path.replace(".pdf", "_compressed.pdf")
+        compress_pdf_with_ghostscript(input_pdf_path, output_pdf_path)
+
+        with open(output_pdf_path, "rb") as f:
+            compressed_bytes = f.read()
+
+        return Response(content=compressed_bytes, media_type="application/pdf")
+
     except Exception as e:
         print("🛑 ERROR in generate_pdf:", e)
         error_detail = f"{str(e)}\n{traceback.format_exc()}"
@@ -194,7 +228,7 @@ def render_full_brochure(data: PropertyRequest) -> str:
                     "intro_title": data.clean_title,
                     "intro_features": data.features,
                     "intro_brochure_text": data.description or "",
-                    "intro_image_url": data.hero_image_url,
+                    "intro_hero_image_path": data.hero_image_path,
                     "intro_location": data.clean_location,
                     "intro_price": data.price,
                     "intro_details": data.details,
@@ -209,76 +243,27 @@ def render_full_brochure(data: PropertyRequest) -> str:
                 "highlights_page.html.j2",
                 {
                     "contact": data.contact,
-                    "floor_plan_url": data.floor_plan_url,
-                    "sorted_image_urls": data.sorted_image_urls or [],
+                    "floor_plan_path": data.floor_plan_path,
+                    "sorted_image_paths": data.sorted_image_paths[:4],
                     "sorted_amenities": data.sorted_amenities or [],
                     "description": data.description or "",
                     "location": data.location,
-                    "GOOGLE_MAPS_EMBED_API_KEY": GOOGLE_MAPS_EMBED_API_KEY,
                     "dark_text": data.dark_text,
                 },
                 brand_color=data.brand_color,
             )
         )
 
-        # # Add distance page
-        # if data.distances and data.distance_image_url:
-        #     pages.append(
-        #         render_distance_page(
-        #             distances=data.distances, distance_image_url=data.distance_image_url
-        #         )
-        #     )
-
-        # # Add interior pages
-        # if data.image_urls:
-        #     for interior_image_url in data.image_urls:
-        #         pages.append(
-        #             render_interior_page(interior_image_url=interior_image_url)
-        #         )
-
-        # # Add lobby page
-        # if data.lobby_image_url:
-        #     pages.append(
-        #         render_amenity_page(
-        #             amenity_image_url=data.lobby_image_url,
-        #             amenity_title="Lobby",
-        #         )
-        #     )
-
-        # # Add amenity page(s)
-        # if data.amenities:
-        #     for amenitiy in data.amenities:
-        #         if amenitiy.get("url") and amenitiy.get("title"):
-        #             pages.append(
-        #                 render_amenity_page(
-        #                     amenity_image_url=amenitiy["url"],
-        #                     amenity_title=amenitiy["title"],
-        #                 )
-        #             )
-
-        # # Add amenities overview page
-        # if data.amenities:
-        #     amenities = [amenity["title"] for amenity in data.amenities]
-        #     amenities_image_url = data.amenities[0].get(
-        #         "url"
-        #     )  # use first amenity image as overview
-
-        #     pages.append(
-        #         render_amenities_overview_page(
-        #             amenities_overview_image_url=amenities_image_url,
-        #             amenities_overview_title=amenities,
-        #         )
-        #     )
-
-        # # Add contact info page
-        # if data.contact:
-        #     pages.append(render_contact_info_page(contact=data.contact))
-
         # More pages? Just add here
 
         # Join sections with clean page-breaks
         content = '<div class="page-break"></div>'.join(pages)
         print("✅ Rendered full brochure with content length:", len(content))
+
+        # Store the HTML content in debug.html for debugging
+        with open("debug.html", "w", encoding="utf-8") as debug_file:
+            debug_file.write(content)
+
         font_url = f"https://fonts.googleapis.com/css2?family={data.font_name.replace(' ', '+')}&display=swap"
 
         return f"""
@@ -341,7 +326,6 @@ def render_pdf_with_playwright(html_content: str) -> bytes:
             # ✅ SAFER: load HTML via file:// URL to avoid memory crashes
             page.goto(f"file://{html_path}", wait_until="load")
 
-            content_height = page.evaluate("() => document.body.scrollHeight")
             pdf_bytes = page.pdf(
                 width="640px",
                 height="960px",
@@ -354,3 +338,27 @@ def render_pdf_with_playwright(html_content: str) -> bytes:
         return pdf_bytes
     finally:
         os.remove(html_path)
+
+
+def compress_pdf_with_ghostscript(input_pdf_path: str, output_pdf_path: str):
+    import subprocess
+
+    gs_command = [
+        "gs",
+        "-sDEVICE=pdfwrite",
+        "-dCompatibilityLevel=1.4",
+        "-dPDFSETTINGS=/prepress",  # preserves images
+        "-dDownsampleColorImages=true",  # enable manual compression
+        "-dColorImageResolution=120",  # adjust dpi for color images
+        "-dGrayImageResolution=120",  # adjust dpi for grayscale images
+        "-dMonoImageResolution=150",  # adjust dpi for mono images
+        "-dAutoFilterColorImages=true",
+        "-dAutoFilterGrayImages=true",
+        "-dNOPAUSE",
+        "-dQUIET",
+        "-dBATCH",
+        f"-sOutputFile={output_pdf_path}",
+        input_pdf_path,
+    ]
+
+    subprocess.run(gs_command, check=True)

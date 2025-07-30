@@ -27,6 +27,8 @@ class Coordinates(BaseModel):
 class Location(BaseModel):
     name: Optional[str] = None  # The location string, e.g. "Downtown Dubai"
     coordinates: Optional[Coordinates] = None
+    map_image_base64: Optional[str] = None  # Base64 encoded static map image
+    google_maps_link: Optional[str] = None  # Public Google Maps link
 
 
 class PropertyRequest(BaseModel):
@@ -40,7 +42,6 @@ class PropertyRequest(BaseModel):
     distances: Optional[List[dict]] = None
     amenities: Optional[List[dict]] = None
     image_urls: Optional[List[str]] = None
-    sorted_image_urls: Optional[List[str]] = None
     contact: Optional[ContactInfo] = None
     font_name: Optional[str] = "Roboto"
     brand_color: Optional[str] = "#000000"  # Default to black
@@ -49,3 +50,7 @@ class PropertyRequest(BaseModel):
     details: Optional[PropertyDetails] = None
     floor_plan_url: Optional[str] = None
     dark_text: Optional[bool] = None  # True if text should be dark based on brand color
+    image_paths: Optional[List[str]] = None
+    sorted_image_paths: Optional[List[str]] = None
+    hero_image_path: Optional[str] = None
+    floor_plan_path: Optional[str] = None

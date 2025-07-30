@@ -156,7 +156,7 @@
         border: 1px solid #ddd;
         border-radius: 6px;
         overflow: hidden;
-        height: 220px;
+        height: 160px;
     }
 
     .info-columns {
@@ -185,14 +185,6 @@
         height: auto;
     }
 
-    .content-column iframe {
-        width: 100%;
-        height: 190px;
-        border: 1px solid #ddd;
-        border-radius: 6px;
-        overflow: hidden;
-    }
-
     .section-divider {
         border: 0;
         height: 1px;
@@ -203,11 +195,11 @@
 
 <div class="brochure-page2">
   <!-- Interior Image Grid -->
-    {% if sorted_image_urls %}
+    {% if sorted_image_paths %}
         <div class="image-grid">
-        {% for image in sorted_image_urls[:4] %}
+        {% for image in sorted_image_paths[:4] %}
             <div class="grid-image">
-                <img src="{{ image }}" alt="Interior Image" />
+                <img src="file://{{ image }}" alt="Interior Image" />
             </div>
         {% endfor %}
         </div>
@@ -221,7 +213,7 @@
         <hr class="section-divider" />
     {% endif %}
 
-    {% if sorted_amenities or location.coordinates.lat and location.coordinates.lng or floor_plan_url or payment_plan %}
+    {% if sorted_amenities or location.map_image_base64 and location.google_maps_link or floor_plan_path or payment_plan %}
     <div class="info-columns">
     <!-- Left Column: Amenities -->
     {% if sorted_amenities %}
@@ -247,21 +239,25 @@
 
     <!-- Right Column: Map, Floor Plan or Payment Plan -->
     <div class="column content-column">
-        {% if location.coordinates.lat and location.coordinates.lng %}
+        {% if location.map_image_base64 and location.google_maps_link %}
         <div class="map-block">
-        <h2>Location Map</h2>
+            <h2>Location Map</h2>
             <div class="map-embed">
-                <iframe
-                width="100%" height="220" frameborder="0" style="border:0"
-                src="https://www.google.com/maps/embed/v1/place?key={{ GOOGLE_MAPS_EMBED_API_KEY }}&q={{ location.coordinates.lat }},{{ location.coordinates.lng }}&zoom=14"
-                allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade">
-                </iframe>
+                <a href="{{ location.google_maps_link }}" target="_blank" rel="noopener noreferrer">
+                    <img src="{{ location.map_image_base64 }}" alt="Location Map"
+                        style="width:100%; height:160px; object-fit:cover; border-radius:6px;" />
+                </a>
+                <p style="text-align:center; font-size:10pt; margin-top:6px;">
+                    <a href="{{ location.google_maps_link }}" style="text-decoration:none; color:#000;">
+                        View on Google Maps
+                    </a>
+                </p>
             </div>
         </div>
-        {% elif floor_plan_url %}
+        {% elif floor_plan_path %}
         <div class="floor-plan-block">
         <h2>Floor Plan</h2>
-        <img src="{{ floor_plan_url }}" alt="Floor Plan" class="plan-image"/>
+        <img src="file://{{ floor_plan_path }}" alt="Floor Plan" class="plan-image"/>
         </div>
         {% elif payment_plan %}
         <div class="payment-plan-block">

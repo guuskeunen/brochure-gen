@@ -38,3 +38,6 @@ poetry.lock
 # OS junk
 Thumbs.db
 ehthumbs.db
+
+# debugging files
+debug.html

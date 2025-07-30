@@ -12,8 +12,9 @@
 - ~~color scheme selector~~
 - ~~Hero page 1.~~
 - ~~Visual details 2. (property description, embed/static map, banner for CTA with brand color; keep in mind dark/light theme text contrast, divider lines)~~
-- Final file compression max. 5MB?
-- Image file compression uploaded by the user
+- ~~Image file compression uploaded by the user~~
+- ~~Image compression from pulled link/API~~
+- PDF compression when needed
 - overwrite to add pictures, location, title, description manually instead of link or not???
 - localstorage for contact info
 - small watermark for demo brochures
@@ -23,6 +24,7 @@
 
 - architecture for different templates, e.g. template 1, template 2 etc. dynamically
 - user authorization
+- emnbed fonts locally or inline (now they are loaded via google fonts API online)
 - paywall based on usage limits
 - add more templates
 - dashboard: rendered pdfs

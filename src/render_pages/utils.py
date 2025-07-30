@@ -14,12 +14,6 @@ def get_fresh_env() -> Environment:
     return env
 
 
-def render_page(template_name: str, context: dict) -> str:
-    """Render a Jinja2 template with isolated context."""
-    env = get_fresh_env()
-    return env.get_template(template_name).render(context)
-
-
 def render_page_with_layout(
     template_name: str,
     context: dict,

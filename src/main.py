@@ -15,6 +15,8 @@ from src.select_amenities import select_top_amenities
 from src.utils import is_dark
 from src.map_utils import get_static_map_image, get_google_maps_link
 from src.image_utils import compress_property_images, encode_image_base64
+import tempfile
+import os
 
 app = FastAPI()
 client = OpenAI(api_key=OPENAI_API_KEY)
@@ -193,21 +195,13 @@ def generate_pdf(data: PropertyRequest):
         )
         pdf_bytes = render_pdf_with_playwright(html)
 
-        # 🔽 Write temp file
-        import tempfile
-
+        # 🔽 Write temp file for debug output
         with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
             tmp.write(pdf_bytes)
             input_pdf_path = tmp.name
 
-        # 🔧 Compress
-        output_pdf_path = input_pdf_path.replace(".pdf", "_compressed.pdf")
-        compress_pdf_with_ghostscript(input_pdf_path, output_pdf_path)
-
-        with open(output_pdf_path, "rb") as f:
-            compressed_bytes = f.read()
-
-        return Response(content=compressed_bytes, media_type="application/pdf")
+        # Return PDF without compression
+        return Response(content=pdf_bytes, media_type="application/pdf")
 
     except Exception as e:
         print("🛑 ERROR in generate_pdf:", e)
@@ -232,23 +226,34 @@ def render_full_brochure(data: PropertyRequest) -> str:
                     "intro_location": data.clean_location,
                     "intro_price": data.price,
                     "intro_details": data.details,
+                    "watermark": True,  # Add watermark to intro page
                 },
                 brand_color=data.brand_color,
             )
         )
 
+        # todo make this more modular when using other APIs
         # Add highlights page
+        hero_image_path = data.sorted_image_paths[0]  # assuming first is the hero
+
+        # Filter hero from page highlights page if it's in the sorted list
+        highlights_images = [
+            img
+            for img in data.sorted_image_paths
+            if os.path.abspath(img) != os.path.abspath(hero_image_path)
+        ]
         pages.append(
             render_page_with_layout(
                 "highlights_page.html.j2",
                 {
                     "contact": data.contact,
                     "floor_plan_path": data.floor_plan_path,
-                    "sorted_image_paths": data.sorted_image_paths[:4],
+                    "sorted_image_paths": highlights_images[:4],
                     "sorted_amenities": data.sorted_amenities or [],
                     "description": data.description or "",
                     "location": data.location,
                     "dark_text": data.dark_text,
+                    "watermark": False,  # Add watermark to highlights page
                 },
                 brand_color=data.brand_color,
             )
@@ -324,7 +329,7 @@ def render_pdf_with_playwright(html_content: str) -> bytes:
             page = context.new_page()
 
             # ✅ SAFER: load HTML via file:// URL to avoid memory crashes
-            page.goto(f"file://{html_path}", wait_until="load")
+            page.goto(f"file://{html_path}", wait_until="networkidle")
 
             pdf_bytes = page.pdf(
                 width="640px",
@@ -338,27 +343,3 @@ def render_pdf_with_playwright(html_content: str) -> bytes:
         return pdf_bytes
     finally:
         os.remove(html_path)
-
-
-def compress_pdf_with_ghostscript(input_pdf_path: str, output_pdf_path: str):
-    import subprocess
-
-    gs_command = [
-        "gs",
-        "-sDEVICE=pdfwrite",
-        "-dCompatibilityLevel=1.4",
-        "-dPDFSETTINGS=/prepress",  # preserves images
-        "-dDownsampleColorImages=true",  # enable manual compression
-        "-dColorImageResolution=120",  # adjust dpi for color images
-        "-dGrayImageResolution=120",  # adjust dpi for grayscale images
-        "-dMonoImageResolution=150",  # adjust dpi for mono images
-        "-dAutoFilterColorImages=true",
-        "-dAutoFilterGrayImages=true",
-        "-dNOPAUSE",
-        "-dQUIET",
-        "-dBATCH",
-        f"-sOutputFile={output_pdf_path}",
-        input_pdf_path,
-    ]
-
-    subprocess.run(gs_command, check=True)

@@ -193,13 +193,30 @@
     .agency-link:hover {
         text-decoration: underline;
     }
+
+    .pdf-page {
+        position: relative;
+        page-break-after: always; /* for multi-page PDF */
+    }
+
+    .watermark {
+        position: absolute;
+        bottom: 20px;
+        right: 20px;
+        font-size: 10px;
+        color: rgba(0, 0, 0, 0.1);
+        font-family: sans-serif;
+        z-index: 0;
+        pointer-events: none;
+        user-select: none;
+    }
 </style>
 
 <div class="brochure-page1">
     <div class="header">
         <div style="display: flex; justify-content: space-between; align-items: center;">
             
-            <img src="/tmp/compressed_images/upload_763155362011134366.jpg" alt="Agency Logo" style="height:40px;" />
+            <img src="/tmp/compressed_images/upload_-7204271227674469939.jpg" alt="Agency Logo" style="height:40px;" />
             
 
             
@@ -218,7 +235,7 @@
     <div class="content">
         <div class="property-info">
             <h2>08 Life Residences, International City, Dubai</h2>
-            <h1>Smart Home with Luxury Amenities and Furnishings</h1>
+            <h1>Fully Furnished Smart Home with Modern Amenities</h1>
             <div class="price">AED 1,018,000</div>
 
             <div class="features">
@@ -234,7 +251,7 @@
                 
                 
                 <div class="feature">
-                    <span class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path fill="currentColor" d="M3 3h18v18H3zm2 2v14h14V5z"/></svg></span> 1328 sqft
+                    <span class="icon"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path fill="currentColor" d="M3 3h18v18H3zm2 2v14h14V5z"/></svg></span> 1152 sqft
                 </div>
                 
                 
@@ -247,7 +264,7 @@
 
         <div class="agent-info">
             
-            <img src="/tmp/compressed_images/upload_7509647226420885153.jpg" alt="Agent Photo" class="agent-photo" />
+            <img src="/tmp/compressed_images/upload_-7484898627557324000.jpg" alt="Agent Photo" class="agent-photo" />
             
             <div class="agent-details">
                 
@@ -280,6 +297,10 @@
             </div>
         </div>
     </div>
+
+    
+    <div class="watermark">Made with PropDeck - Luxury brochure automation</div>
+    
 </div><div class="page-break"></div><!-- Icon map for amenities -->
 
 
@@ -434,6 +455,23 @@
         background: #ccc;
         margin: 20px 0;
     }
+
+    .pdf-page {
+        position: relative;
+        page-break-after: always; /* for multi-page PDF */
+    }
+
+    .watermark {
+        position: absolute;
+        bottom: 20px;
+        right: 20px;
+        font-size: 10px;
+        color: rgba(0, 0, 0, 0.1);
+        font-family: sans-serif;
+        z-index: 0;
+        pointer-events: none;
+        user-select: none;
+    }
 </style>
 
 <div class="brochure-page2">
@@ -442,15 +480,15 @@
         <div class="image-grid">
         
             <div class="grid-image">
+                <img src="file:///tmp/compressed_images/f5353fe1b6cb4a6d8d38318845f8499d.jpg" alt="Interior Image" />
+            </div>
+        
+            <div class="grid-image">
                 <img src="file:///tmp/compressed_images/33f461e6f655449f847a222043fc69af.jpg" alt="Interior Image" />
             </div>
         
             <div class="grid-image">
-                <img src="file:///tmp/compressed_images/6fc237c4e6454d5f9d7e86e003a3d562.jpg" alt="Interior Image" />
-            </div>
-        
-            <div class="grid-image">
-                <img src="file:///tmp/compressed_images/22538fdd861f4fce9cff3983b7a157a2.jpg" alt="Interior Image" />
+                <img src="file:///tmp/compressed_images/c8b2d6599f0a48d8aa4ce97e3fd63169.jpg" alt="Interior Image" />
             </div>
         
             <div class="grid-image">
@@ -463,7 +501,7 @@
     <!-- Property Description -->
     
         <div class="property-description">
-            Nestled in Dubai's International City Phase 2, this exquisite residence boasts state-of-the-art smart home features and elegant furnishings. Experience luxurious living with resort-style amenities, offering a promising high return on investment.
+            Nestled in Dubai's International City, 08 Life Residences offers a refined lifestyle with state-of-the-art smart home features. This fully furnished sanctuary boasts luxurious amenities, promising a high return on investment and unparalleled comfort.
         </div>
         <hr class="section-divider" />
     
@@ -1030,18 +1068,20 @@
     </div>
     
 
-  <!-- Call to Action -->
-
-    <div class="cta-footer unified-bar dark-text"
-        style="background-color: #0042aa;">
-        <div class="cta-text">
-            <h2>Book Your Private Tour</h2>
+    <!-- Call to Action -->
+    
+        <div class="cta-footer unified-bar dark-text"
+            style="background-color: #0042aa;">
+            <div class="cta-text">
+                <h2>Book Your Private Tour</h2>
+            </div>
+            <div class="cta-action">
+                <a href="https://wa.me/31615652324" target="_blank" rel="noopener noreferrer" class="cta-link">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path fill="currentColor" d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91c0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2m.01 1.67c2.2 0 4.26.86 5.82 2.42a8.23 8.23 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.24 8.23c-1.48 0-2.93-.39-4.19-1.15l-.3-.17l-3.12.82l.83-3.04l-.2-.32a8.2 8.2 0 0 1-1.26-4.38c.01-4.54 3.7-8.24 8.25-8.24M8.53 7.33c-.16 0-.43.06-.66.31c-.22.25-.87.86-.87 2.07c0 1.22.89 2.39 1 2.56c.14.17 1.76 2.67 4.25 3.73c.59.27 1.05.42 1.41.53c.59.19 1.13.16 1.56.1c.48-.07 1.46-.6 1.67-1.18s.21-1.07.15-1.18c-.07-.1-.23-.16-.48-.27c-.25-.14-1.47-.74-1.69-.82c-.23-.08-.37-.12-.56.12c-.16.25-.64.81-.78.97c-.15.17-.29.19-.53.07c-.26-.13-1.06-.39-2-1.23c-.74-.66-1.23-1.47-1.38-1.72c-.12-.24-.01-.39.11-.5c.11-.11.27-.29.37-.44c.13-.14.17-.25.25-.41c.08-.17.04-.31-.02-.43c-.06-.11-.56-1.35-.77-1.84c-.2-.48-.4-.42-.56-.43c-.14 0-.3-.01-.47-.01"/></svg> Chat via WhatsApp
+                </a>
+            </div>
         </div>
-        <div class="cta-action">
-            <a href="https://wa.me/31615652324" target="_blank" rel="noopener noreferrer" class="cta-link">
-                <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path fill="currentColor" d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91c0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2m.01 1.67c2.2 0 4.26.86 5.82 2.42a8.23 8.23 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.24 8.23c-1.48 0-2.93-.39-4.19-1.15l-.3-.17l-3.12.82l.83-3.04l-.2-.32a8.2 8.2 0 0 1-1.26-4.38c.01-4.54 3.7-8.24 8.25-8.24M8.53 7.33c-.16 0-.43.06-.66.31c-.22.25-.87.86-.87 2.07c0 1.22.89 2.39 1 2.56c.14.17 1.76 2.67 4.25 3.73c.59.27 1.05.42 1.41.53c.59.19 1.13.16 1.56.1c.48-.07 1.46-.6 1.67-1.18s.21-1.07.15-1.18c-.07-.1-.23-.16-.48-.27c-.25-.14-1.47-.74-1.69-.82c-.23-.08-.37-.12-.56.12c-.16.25-.64.81-.78.97c-.15.17-.29.19-.53.07c-.26-.13-1.06-.39-2-1.23c-.74-.66-1.23-1.47-1.38-1.72c-.12-.24-.01-.39.11-.5c.11-.11.27-.29.37-.44c.13-.14.17-.25.25-.41c.08-.17.04-.31-.02-.43c-.06-.11-.56-1.35-.77-1.84c-.2-.48-.4-.42-.56-.43c-.14 0-.3-.01-.47-.01"/></svg> Chat via WhatsApp
-            </a>
-        </div>
-    </div>
+    
 
+    
 </div>

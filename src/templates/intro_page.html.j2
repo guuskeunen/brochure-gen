@@ -193,6 +193,23 @@
     .agency-link:hover {
         text-decoration: underline;
     }
+
+    .pdf-page {
+        position: relative;
+        page-break-after: always; /* for multi-page PDF */
+    }
+
+    .watermark {
+        position: absolute;
+        bottom: 20px;
+        right: 20px;
+        font-size: 10px;
+        color: rgba(0, 0, 0, 0.1);
+        font-family: sans-serif;
+        z-index: 0;
+        pointer-events: none;
+        user-select: none;
+    }
 </style>
 
 <div class="brochure-page1">
@@ -280,4 +297,8 @@
             </div>
         </div>
     </div>
+
+    {% if watermark %}
+    <div class="watermark">Made with PropDeck - Luxury brochure automation</div>
+    {% endif %}
 </div>

@@ -4,15 +4,14 @@ import requests
 from PIL import Image
 from typing import Union
 import base64
-
-MAX_WIDTH = 1000
+from src.config import MAX_PAGE_WIDTH
 
 # Default JPEG quality settings, 100% is best quality, 0% is worst
 DEFAULT_JPEG_QUALITY = 55
 GALLERY_QUALITY = 50
-HERO_QUALITY = 65
+HERO_QUALITY = 75
 FLOOR_PLAN_QUALITY = 60
-HEADSHOT_QUALITY = 55
+HEADSHOT_QUALITY = 60
 AGENCY_LOGO_QUALITY = 55
 MAP_QUALITY = 45
 
@@ -27,7 +26,9 @@ def download_image(url: str) -> Image.Image:
 
 
 def compress_image(
-    image: Image.Image, quality: int = DEFAULT_JPEG_QUALITY, max_width: int = MAX_WIDTH
+    image: Image.Image,
+    quality: int = DEFAULT_JPEG_QUALITY,
+    max_width: int = MAX_PAGE_WIDTH,
 ) -> bytes:
     if image.mode in ("RGBA", "P"):
         image = image.convert("RGB")

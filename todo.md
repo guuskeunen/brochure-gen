@@ -14,10 +14,10 @@
 - ~~Visual details 2. (property description, embed/static map, banner for CTA with brand color; keep in mind dark/light theme text contrast, divider lines)~~
 - ~~Image file compression uploaded by the user~~
 - ~~Image compression from pulled link/API~~
-- PDF compression when needed
 - overwrite to add pictures, location, title, description manually instead of link or not???
 - localstorage for contact info
-- small watermark for demo brochures
+- test/fix reely platform links
+- ~~small watermark for demo brochures~~
 - also see `Deployment`
 
 ## V1
@@ -38,8 +38,14 @@
 ## Nice to have
 
 - interior image classification using CLIP? To determine which images to later on use and label them accordingly.
+- image ranking using NIMA
 - calculate travel time from km to minutes in distances page
 - visual editor to edit pdf output (WYSIWYG)
+- PDF compression when needed
+- Refactor/split up main and other sources properly
+
+## Refactor
+- Hero image selection before passing in render_full_brochure func
 
 ## Deployment
 

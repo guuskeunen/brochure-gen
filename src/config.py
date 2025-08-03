@@ -3,6 +3,9 @@
 import os
 from dotenv import load_dotenv
 
+PAGE_WIDTH = 640  # Width of the PDF page in pixels
+MAX_PAGE_WIDTH = PAGE_WIDTH + 200  # or PAGE_WIDTH + some margin
+
 # Load variables from .env into environment
 load_dotenv()
 

@@ -191,6 +191,23 @@
         background: #ccc;
         margin: 20px 0;
     }
+
+    .pdf-page {
+        position: relative;
+        page-break-after: always; /* for multi-page PDF */
+    }
+
+    .watermark {
+        position: absolute;
+        bottom: 20px;
+        right: 20px;
+        font-size: 10px;
+        color: rgba(0, 0, 0, 0.1);
+        font-family: sans-serif;
+        z-index: 0;
+        pointer-events: none;
+        user-select: none;
+    }
 </style>
 
 <div class="brochure-page2">
@@ -273,18 +290,22 @@
     </div>
     {% endif %}
 
-  <!-- Call to Action -->
-{% if contact.name and contact.whatsapp_link %}
-    <div class="cta-footer unified-bar {{ 'light-text' if dark_text else 'dark-text' }}"
-        style="background-color: {{ brand_color }};">
-        <div class="cta-text">
-            <h2>Book Your Private Tour</h2>
+    <!-- Call to Action -->
+    {% if contact.name and contact.whatsapp_link %}
+        <div class="cta-footer unified-bar {{ 'light-text' if dark_text else 'dark-text' }}"
+            style="background-color: {{ brand_color }};">
+            <div class="cta-text">
+                <h2>Book Your Private Tour</h2>
+            </div>
+            <div class="cta-action">
+                <a href="{{ contact.whatsapp_link }}" target="_blank" rel="noopener noreferrer" class="cta-link">
+                    {{ get_icon('mdi:whatsapp') | safe }} Chat via WhatsApp
+                </a>
+            </div>
         </div>
-        <div class="cta-action">
-            <a href="{{ contact.whatsapp_link }}" target="_blank" rel="noopener noreferrer" class="cta-link">
-                {{ get_icon('mdi:whatsapp') | safe }} Chat via WhatsApp
-            </a>
-        </div>
-    </div>
-{% endif %}
+    {% endif %}
+
+    {% if watermark %}
+    <div class="watermark">Made with PropDeck - Luxury brochure automation</div>
+    {% endif %}
 </div>

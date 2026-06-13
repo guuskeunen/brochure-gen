@@ -4,6 +4,15 @@ A Python FastAPI application for generating high-end, print-ready real estate br
 
 ---
 
+## Example Output
+
+<p align="center">
+  <img src="examples/Screenshot%202026-06-13%20at%2015.48.32.png" alt="Example generated real estate brochure cover page" width="45%">
+  <img src="examples/Screenshot%202026-06-13%20at%2015.48.38.png" alt="Example generated real estate brochure interior page" width="45%">
+</p>
+
+---
+
 ## Features
 
 - **API Endpoints** for extracting property data, generating descriptions, and producing PDFs.

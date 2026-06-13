@@ -26,7 +26,9 @@ BAYUT_API_KEY = os.getenv("BAYUT_API_KEY")
 if not BAYUT_API_KEY:
     raise ValueError("BAYUT_API_KEY is not set in environment or .env")
 
-BAYUT_API_HOST = "bayut-api1.p.rapidapi.com"
+# BAYUT_API_HOST = "bayut-api1.p.rapidapi.com"
+# 👇 default to Bayut10 host (matches your working snippet)
+BAYUT_API_HOST = "bayut10.p.rapidapi.com"
 BAYUT_BASE_URL = f"https://{BAYUT_API_HOST}"
 
 BAYUT_HEADERS = {

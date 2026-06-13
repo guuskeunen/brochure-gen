@@ -233,15 +233,23 @@ def render_full_brochure(data: PropertyRequest) -> str:
         )
 
         # todo make this more modular when using other APIs
-        # Add highlights page
-        hero_image_path = data.sorted_image_paths[0]  # assuming first is the hero
+        # Add highlights page safely
+        sorted_paths = data.sorted_image_paths or []  # ensure it's always a list
 
-        # Filter hero from page highlights page if it's in the sorted list
-        highlights_images = [
-            img
-            for img in data.sorted_image_paths
-            if os.path.abspath(img) != os.path.abspath(hero_image_path)
-        ]
+        # Pick hero image if available
+        hero_image_path = sorted_paths[0] if sorted_paths else None
+
+        # Filter out the hero from highlights if it exists
+        highlights_images = []
+        if hero_image_path:
+            highlights_images = [
+                img
+                for img in sorted_paths
+                if os.path.abspath(img) != os.path.abspath(hero_image_path)
+            ]
+        else:
+            highlights_images = sorted_paths  # just reuse all if no hero
+
         pages.append(
             render_page_with_layout(
                 "highlights_page.html.j2",

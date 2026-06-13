@@ -101,7 +101,7 @@ function App() {
         type="text"
         value={link}
         onChange={(e) => setLink(e.target.value)}
-        placeholder="Paste Reelly link here"
+        placeholder="Paste Reelly or Bayut link here"
         style={{ width: "100%", padding: "0.75rem", marginBottom: "1rem" }}
       />
       <button

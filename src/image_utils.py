@@ -1,130 +1,101 @@
-import io
-import os
-import requests
-from PIL import Image
-from typing import Union
+"""Download, cache, compress and embed images.
+
+Every image ends up as a JPEG data URI inside the brochure HTML, so the same
+HTML works for the browser preview and for the PDF renderer. Downloads and
+compressed variants are cached on disk, so re-rendering the preview after a
+colour change is fast.
+"""
+
 import base64
-from src.config import MAX_PAGE_WIDTH
+import hashlib
+import io
+from typing import Optional
 
-# Default JPEG quality settings, 100% is best quality, 0% is worst
-DEFAULT_JPEG_QUALITY = 55
-GALLERY_QUALITY = 50
-HERO_QUALITY = 75
-FLOOR_PLAN_QUALITY = 60
-HEADSHOT_QUALITY = 60
-AGENCY_LOGO_QUALITY = 55
-MAP_QUALITY = 45
+import requests
+from PIL import Image, ImageOps
 
-COMPRESSED_DIR = "/tmp/compressed_images"
-os.makedirs(COMPRESSED_DIR, exist_ok=True)
+from src.config import CACHE_DIR, HTTP_USER_AGENT, MAX_IMAGE_WIDTH
+
+# JPEG quality per use; 100 is best.
+HERO_QUALITY = 78
+GALLERY_QUALITY = 70
+FLOOR_PLAN_QUALITY = 75
+HEADSHOT_QUALITY = 80
+LOGO_QUALITY = 85
+
+_RAW_DIR = CACHE_DIR / "raw"
+_OUT_DIR = CACHE_DIR / "compressed"
+_RAW_DIR.mkdir(parents=True, exist_ok=True)
+_OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def download_image(url: str) -> Image.Image:
-    response = requests.get(url, timeout=10)
-    response.raise_for_status()
-    return Image.open(io.BytesIO(response.content))
+def _key(*parts: object) -> str:
+    return hashlib.sha1("|".join(map(str, parts)).encode()).hexdigest()
 
 
-def compress_image(
-    image: Image.Image,
-    quality: int = DEFAULT_JPEG_QUALITY,
-    max_width: int = MAX_PAGE_WIDTH,
-) -> bytes:
-    if image.mode in ("RGBA", "P"):
-        image = image.convert("RGB")
+def load_image_bytes(src: str) -> Optional[bytes]:
+    """Raw bytes for an http(s) URL (disk cached) or a data URI."""
+    if not src:
+        return None
+    if src.startswith("data:image"):
+        try:
+            return base64.b64decode(src.split(",", 1)[1])
+        except (IndexError, ValueError):
+            return None
+    if not src.startswith(("http://", "https://")):
+        return None
 
-    width_percent = min(max_width / image.width, 1.0)
-    if width_percent < 1.0:
-        new_height = int(image.height * width_percent)
-        image = image.resize((max_width, new_height), Image.LANCZOS)
+    cached = _RAW_DIR / _key(src)
+    if cached.exists():
+        return cached.read_bytes()
+    try:
+        resp = requests.get(src, timeout=20, headers={"User-Agent": HTTP_USER_AGENT})
+        resp.raise_for_status()
+    except requests.RequestException as e:
+        print(f"⚠️  Image download failed: {src[:80]} ({e})")
+        return None
+    cached.write_bytes(resp.content)
+    return resp.content
+
+
+def open_image(data: bytes) -> Optional[Image.Image]:
+    try:
+        img = Image.open(io.BytesIO(data))
+        return ImageOps.exif_transpose(img)
+    except Exception as e:  # PIL raises many types for bad input
+        print(f"⚠️  Not a readable image: {e}")
+        return None
+
+
+def compress_image(image: Image.Image, quality: int, max_width: int = MAX_IMAGE_WIDTH, keep_alpha=False) -> tuple[bytes, str]:
+    if image.width > max_width:
+        image = image.resize((max_width, int(image.height * max_width / image.width)), Image.LANCZOS)
 
     output = io.BytesIO()
-    image.save(output, format="JPEG", quality=quality, optimize=True)
-    return output.getvalue()
+    if keep_alpha and image.mode in ("RGBA", "LA", "P"):
+        image.convert("RGBA").save(output, format="PNG", optimize=True)
+        return output.getvalue(), "image/png"
+    image.convert("RGB").save(output, format="JPEG", quality=quality, optimize=True, progressive=True)
+    return output.getvalue(), "image/jpeg"
 
 
-def compress_image_from_url(url: str, quality: int = DEFAULT_JPEG_QUALITY) -> str:
-    try:
-        img = download_image(url)
-        compressed_bytes = compress_image(img, quality)
-        filename = os.path.basename(url.split("?")[0])
-        output_path = os.path.join(COMPRESSED_DIR, filename.replace(".", "_") + ".jpg")
-        with open(output_path, "wb") as f:
-            f.write(compressed_bytes)
-        return output_path
-    except Exception as e:
-        print(f"Failed to compress image {url}: {e}")
-        return url
+def to_data_uri(data: bytes, mime: str) -> str:
+    return f"data:{mime};base64,{base64.b64encode(data).decode()}"
 
 
-def is_base64_image(data: str) -> bool:
-    return isinstance(data, str) and data.startswith("data:image")
+def prepare_image(src: Optional[str], quality: int = GALLERY_QUALITY, max_width: int = MAX_IMAGE_WIDTH, keep_alpha=False) -> Optional[str]:
+    """Return a compressed data URI for `src`, or None if it can't be loaded."""
+    if not src:
+        return None
+    cache_file = _OUT_DIR / _key(src, quality, max_width, keep_alpha)
+    if cache_file.exists():
+        return cache_file.read_text()
 
-
-def compress_uploaded_or_base64(data: Union[str, bytes], quality: int = 60) -> str:
-    try:
-        if isinstance(data, str):
-            if is_base64_image(data):
-                header, base64_data = data.split(",", 1)
-                decoded = base64.b64decode(base64_data)
-            elif os.path.exists(data):
-                with open(data, "rb") as f:
-                    decoded = f.read()
-            else:
-                print(f"⚠️ Unrecognized image format: {data[:30]}...")
-                return data
-        elif isinstance(data, bytes):
-            decoded = data
-        else:
-            return data
-
-        image = Image.open(io.BytesIO(decoded))
-        compressed = compress_image(image, quality)
-
-        output_filename = f"upload_{hash(data)}.jpg"
-        output_path = os.path.join(COMPRESSED_DIR, output_filename)
-        with open(output_path, "wb") as f:
-            f.write(compressed)
-
-        return output_path
-    except Exception as e:
-        print(f"⚠️ Error compressing image: {e}")
-        return data
-
-
-def compress_property_images(data) -> None:
-    if data.image_urls:
-        data.image_paths = [
-            compress_image_from_url(url, quality=GALLERY_QUALITY)
-            for url in data.image_urls
-        ]
-
-    if data.hero_image_url:
-        data.hero_image_path = compress_image_from_url(
-            data.hero_image_url, quality=HERO_QUALITY
-        )
-
-    if data.floor_plan_url:
-        data.floor_plan_path = compress_image_from_url(
-            data.floor_plan_url, quality=FLOOR_PLAN_QUALITY
-        )
-
-    if data.contact:
-        if data.contact.headshot:
-            data.contact.headshot = compress_uploaded_or_base64(
-                data.contact.headshot, quality=HEADSHOT_QUALITY
-            )
-
-        if data.contact.agency_logo:
-            data.contact.agency_logo = compress_uploaded_or_base64(
-                data.contact.agency_logo, quality=AGENCY_LOGO_QUALITY
-            )
-
-    if data.location and data.location.map_image_base64:
-        data.location.map_image_base64 = compress_uploaded_or_base64(
-            data.location.map_image_base64, quality=MAP_QUALITY
-        )
-
-
-def encode_image_base64(image_bytes: bytes) -> str:
-    return base64.b64encode(image_bytes).decode("utf-8")
+    raw = load_image_bytes(src)
+    image = open_image(raw) if raw else None
+    if image is None:
+        return None
+    data, mime = compress_image(image, quality, max_width, keep_alpha)
+    uri = to_data_uri(data, mime)
+    cache_file.write_text(uri)
+    return uri

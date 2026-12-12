@@ -14,9 +14,9 @@
 - ~~Visual details 2. (property description, embed/static map, banner for CTA with brand color; keep in mind dark/light theme text contrast, divider lines)~~
 - ~~Image file compression uploaded by the user~~
 - ~~Image compression from pulled link/API~~
-- overwrite to add pictures, location, title, description manually instead of link or not???
-- localstorage for contact info
-- test/fix reely platform links
+- ~~overwrite to add pictures, location, title, description manually instead of link or not???~~
+- ~~localstorage for contact info~~
+- ~~test/fix reely platform links~~
 - ~~small watermark for demo brochures~~
 - also see `Deployment`
 
@@ -42,17 +42,17 @@
 - calculate travel time from km to minutes in distances page
 - visual editor to edit pdf output (WYSIWYG)
 - PDF compression when needed
-- Refactor/split up main and other sources properly
+- ~~Refactor/split up main and other sources properly~~
 
 ## Refactor
-- Hero image selection before passing in render_full_brochure func
+- ~~Hero image selection before passing in render_full_brochure func~~
 
 ## Deployment
 
 - docker image + needed packages
 - what is needed for homebrew or othert related packages?
-- readme.md
+- ~~readme.md~~
 - pull google fonts via script while calling npm install (or docker?)
-- clean up poetry install list
+- ~~clean up poetry install list~~
 - (Google) API restrictions
 - ~~update init.py in render_pages or ditch content in there?~~

@@ -1,131 +1,97 @@
-# Brochure Generator
+# PropDeck · Brochure Generator
 
-A Python FastAPI application for generating high-end, print-ready real estate brochures as PDFs. The system extracts property data from various sources, processes and ranks images, generates elegant descriptions, and renders multi-page brochures using Jinja2 templates and Playwright for PDF output.
-
----
-
-## Example Output
+Turn a property listing link into a polished, print-ready A4 brochure in seconds.
+Paste a link (or load the demo listing), add the agent's photo and contact details,
+pick a brand colour and typography, and download the PDF. The preview updates live.
 
 <p align="center">
-  <img src="examples/Screenshot%202026-06-13%20at%2015.48.32.png" alt="Example generated real estate brochure cover page" width="45%">
-  <img src="examples/Screenshot%202026-06-13%20at%2015.48.38.png" alt="Example generated real estate brochure interior page" width="45%">
+  <img src="docs/ui.png" alt="PropDeck brochure studio" width="100%">
 </p>
 
----
+<p align="center">
+  <img src="docs/brochure-cover.png" alt="Brochure cover" width="32%">
+  <img src="docs/brochure-details.png" alt="Brochure details page" width="32%">
+  <img src="docs/brochure-plan.png" alt="Brochure payment plan page" width="32%">
+</p>
+
+Example output: [examples/demo-brochure.pdf](examples/demo-brochure.pdf). The demo listing
+is fictional; its photos come from [Unsplash](https://unsplash.com/license).
 
 ## Features
 
-- **API Endpoints** for extracting property data, generating descriptions, and producing PDFs.
-- **Image Quality Sorting** using OpenCV and scikit-image to select the best property images.
-- **Amenities & Features Extraction** with icon mapping.
-- **Automatic Location Mapping** with Google Maps static images and links.
-- **Luxury Description Generation** using OpenAI GPT models.
-- **Modular Jinja2 Templates** for flexible brochure layouts.
-- **PDF Rendering** via Playwright for pixel-perfect output.
-- **Debugging Support**: Saves generated HTML to `debug.html` for easy inspection.
-- **Node.js Frontend**: A modern Node.js frontend is provided for user-friendly interaction with the API and brochure generation workflow.
+- **Import from a link**: Bayut (via a RapidAPI Bayut API), Reelly off-plan projects, or any
+  listing page that publishes schema.org / OpenGraph data. Or start blank and fill it in.
+- **Everything editable**: headline, tagline, price, specs, description, amenities.
+- **Smart photo selection**: the most striking photo becomes the cover (scored with OpenCV);
+  pick your own cover, exclude photos or upload new ones.
+- **Agent branding**: headshot, name, phone (WhatsApp link added automatically), email,
+  agency name, logo and website, remembered in the browser.
+- **Design controls**: 8 curated brand colours or any hex, 6 typography pairings,
+  custom call to action, and toggles for the map, payment plan, floor plan and credit line.
+- **Location map** styled in the brand colour (OpenStreetMap; Google Static Maps if a key is set).
+- **AI copywriting** (optional, OpenAI): headline, tagline and a two-sentence description.
+  Without a key, a rule-based clean-up strips listing fluff like "High ROI".
+- **Print-ready PDF** rendered with Playwright/Chromium. The preview and the PDF share the same HTML.
 
----
+## Quick start
 
-## Requirements
+Requirements: Python 3.11–3.13 with [uv](https://docs.astral.sh/uv/) (or Poetry), Node 20+.
 
-- Python 3.9+
-- [Poetry](https://python-poetry.org/) for dependency management
-- [Node.js](https://nodejs.org/) (for Playwright and the frontend)
-- [Playwright](https://playwright.dev/python/)
+```sh
+uv sync                              # Python deps
+uv run playwright install chromium   # PDF renderer
+cp .env.example .env                 # optional: add API keys
+./scripts/dev.sh                     # API on :8000, UI on http://localhost:5173
+```
 
----
+Click **Try the demo listing** to see it work without any API keys.
 
-## Setup
+To serve everything from one process, run `npm run build` in `frontend/`; the API then serves
+the built UI at http://localhost:8000.
 
-1. **Clone the repository:**
-    ```sh
-    git clone <your-repo-url>
-    cd brochure-gen
-    ```
+## Configuration
 
-2. **Install Python dependencies with Poetry:**
-    ```sh
-    poetry install
-    ```
+All keys are optional (see [.env.example](.env.example)):
 
-3. **Install Playwright and its browsers:**
-    ```sh
-    poetry run playwright install
-    ```
+| Variable | Enables |
+| --- | --- |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | AI copywriting |
+| `BAYUT_API_KEY`, `BAYUT_API_HOST`, `BAYUT_DETAILS_PATH`, `BAYUT_ID_PARAM` | Bayut import via RapidAPI. The parser reads both the snake_case and the camelCase response shapes that Bayut APIs on RapidAPI return. |
+| `REELLY_API_KEY` | Reelly import (`/api/v2/clients/projects/{id}`) |
+| `GOOGLE_MAPS_API_KEY` | Google static maps instead of OpenStreetMap |
 
-4. **Set up environment variables:**
-    - Copy `.env.example` to `.env` and fill in your API keys (OpenAI, Google Fonts, Google Maps).
+`GET /api/config` reports which features are switched on; the UI adapts to it.
 
-5. **Run the API server:**
-    ```sh
-    poetry run uvicorn src.main:app --reload
-    ```
+## API
 
-6. **Set up and run the Node.js frontend:**
-    ```sh
-    cd frontend
-    npm install
-    npm run dev
-    ```
-    The frontend will be available at [http://localhost:3000](http://localhost:3000) (or your configured port).
+| Endpoint | |
+| --- | --- |
+| `GET /api/demo` | The fictional demo listing |
+| `POST /api/extract` `{url}` | Listing data from a link |
+| `POST /api/enhance` | Brochure copy for a listing |
+| `POST /api/preview` | Brochure HTML (`{listing, contact, options}`) |
+| `POST /api/pdf` | Brochure PDF (same body) |
 
----
-
-## Usage
-
-- **Debug HTML:**  
-  The HTML used for PDF generation is saved as `debug.html` in the project root for inspection.
-
-- **Web Frontend:**  
-  Use the Node.js frontend for an interactive, user-friendly interface to manage brochure creation and download PDFs.
-
----
-
-## Project Structure
+## Project structure
 
 ```
 src/
-  main.py                # FastAPI app and endpoints
-  shared_models.py       # Pydantic models
-  extractors/            # Data extractors for different sources
-  render_pages/          # Jinja2 rendering utilities
-  templates/             # Jinja2 HTML templates
-  image_sorter.py        # Image quality scoring and sorting
-  utils.py               # Shared utilities
-frontend/
-  ...                    # Node.js frontend source code
+  main.py            FastAPI routes
+  shared_models.py   Listing, ContactInfo, BrochureOptions, ...
+  extractors/        bayut.py, reelly.py, generic.py (+ common helpers, URL routing in base.py)
+  brochure.py        context building, colour palette, HTML + PDF rendering
+  templates/         Jinja2 brochure: cover, details and plans pages, shared CSS
+  copywriter.py      OpenAI copy with a rule-based fallback
+  image_utils.py     download, cache, compress, embed as data URIs
+  image_sorter.py    photo quality ranking
+  map_utils.py       brand-tinted static map
+  icons.py           Iconify icons (cached in src/assets/icons) and amenity matching
+frontend/            Vite + React + Tailwind brochure studio
+tests/               parser tests against examples/*.json, API + PDF smoke test
 ```
 
----
-
-## Customization
-
-- **Templates:**  
-  Edit files in `src/templates/` to change brochure layout and style.
-
-- **Image Scoring:**  
-  Adjust weights in `src/image_sorter.py` to tune image selection.
-
-- **Amenities Icons:**  
-  Update the icon map in the Jinja2 templates for new amenities.
-
-- **Frontend:**  
-  Customize the Node.js frontend in the `frontend/` directory to fit your workflow or branding.
-
----
+Run the tests with `uv run --group dev pytest`.
 
 ## License
 
-MIT License
-
----
-
-## Credits
-
-- [FastAPI](https://fastapi.tiangolo.com/)
-- [Playwright](https://playwright.dev/python/)
-- [OpenAI](https://openai.com/)
-- [OpenCV](https://opencv.org/)
-- [scikit-image](https://scikit-image.org/)
-- [Node.js](https://nodejs.org/)
+MIT

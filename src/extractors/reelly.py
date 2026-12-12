@@ -1,129 +1,176 @@
-import requests
-import json
+"""Reelly off-plan projects via the Reelly client API.
+
+Any Reelly link that contains the numeric project id works, e.g.
+https://soft.reelly.io/projects/2127 or the API URL itself.
+"""
+
+import re
+from typing import Any, Optional
+
 from fastapi import HTTPException
-from src.shared_models import PropertyRequest, PropertyDetails
-from src.config import REELLY_HEADERS
+
+from src.config import REELLY_API_BASE, REELLY_API_KEY
+from src.extractors.common import (
+    SQM_TO_SQFT,
+    dedupe,
+    dig,
+    first,
+    first_sentences,
+    format_area,
+    format_price,
+    get_json,
+    to_number,
+    to_quarter,
+)
+from src.shared_models import (
+    ContactInfo,
+    Coordinates,
+    Distance,
+    Listing,
+    Location,
+    PaymentStep,
+    PropertyDetails,
+)
+
+
+def reelly_project_id(url: str) -> Optional[str]:
+    numbers = re.findall(r"/(\d+)(?=[/?#]|$)", url)
+    return numbers[-1] if numbers else None
 
 
 class ReellyExtractor:
-    def __init__(self):
-        self.headers = REELLY_HEADERS
+    name = "Reelly"
 
-    def extract(self, url: str) -> PropertyRequest:
-        res = requests.get(url, headers=self.headers)
-        if not res.ok:
-            print("Failed to fetch Reelly data:", res.status_code, res.text)
-            raise HTTPException(status_code=500, detail="Failed to fetch Reelly data")
+    @staticmethod
+    def matches(url: str) -> bool:
+        url = url.lower()
+        return "reelly" in url
 
-        try:
-            data = res.json()
-        except json.JSONDecodeError:
-            print("Invalid JSON from Reelly:", res.text)
-            raise HTTPException(status_code=500, detail="Invalid JSON from Reelly")
+    @staticmethod
+    def available() -> bool:
+        return bool(REELLY_API_KEY)
 
-        title = data.get("name") or "Untitled"
-        location = data.get("area") or "Unknown"
+    def extract(self, url: str) -> Listing:
+        project_id = reelly_project_id(url)
+        if not project_id:
+            raise HTTPException(400, "Couldn't find a project id in that Reelly link.")
+        if not REELLY_API_KEY:
+            raise HTTPException(503, "Reelly import needs REELLY_API_KEY in .env.")
 
-        price = (
-            f"{data.get('price_currency', '')} {data.get('min_price', 'N/A')}"
-            if data.get("min_price") is not None
-            else "Price not available"
+        data = get_json(
+            f"{REELLY_API_BASE}/projects/{project_id}",
+            source=self.name,
+            headers={"accept": "application/json", "X-API-Key": REELLY_API_KEY},
         )
+        if not isinstance(data, dict) or not data.get("name"):
+            raise HTTPException(502, "Reelly: unexpected API response.")
+        listing = parse_reelly(data)
+        listing.source_url = url
+        return listing
 
-        # Description extraction from nested building structure
-        description = ""
-        buildings = data.get("buildings", [])
-        if (
-            isinstance(buildings, list)
-            and len(buildings) > 0
-            and isinstance(buildings[0], list)
-            and len(buildings[0]) > 0
-            and isinstance(buildings[0][0], dict)
-        ):
-            description = buildings[0][0].get("Description", "")
 
-        furnishing = data.get("furnishing", "Not specified")
+def parse_reelly(data: dict) -> Listing:
+    currency = data.get("price_currency") or "AED"
+    unit_blocks = [b for b in data.get("unit_blocks") or [] if isinstance(b, dict)]
 
-        amenities_raw = data.get("facilities", [])
-        amenities_names = [
-            f.get("name", "") for f in amenities_raw if isinstance(f, dict)
-        ]
+    min_price = first(
+        data.get("min_price"),
+        min((to_number(b.get("units_price_from")) or 0 for b in unit_blocks), default=None) or None,
+    )
+    price = format_price(min_price, currency, prefix="From ") if min_price else "Price on request"
 
-        features = [
-            description,
-            f"Furnishing: {furnishing}",
-            "Facilities: " + ", ".join(amenities_names),
-        ]
+    images = [
+        dig(img, "url")
+        for key in ("architecture", "interior", "lobby")
+        for img in data.get(key) or []
+    ]
 
-        hero_image_url = ""
-        architecture = data.get("architecture", [])
-        if isinstance(architecture, list) and len(architecture) > 0:
-            hero_image_url = architecture[0].get("url", "")
+    facilities = [f.get("name", "") for f in data.get("facilities") or [] if isinstance(f, dict)]
+    if data.get("furnishing") and str(data["furnishing"]).lower() not in ("no", "none", "unfurnished"):
+        facilities.append(f"Furnishing: {data['furnishing']}")
 
-        map_points = data.get("map_points", [])
-        distances = [
-            {"name": p["name"], "distance": f"{p['distance_km']} km"}
-            for p in map_points
-            if isinstance(p, dict) and "name" in p and "distance_km" in p
-        ]
+    return Listing(
+        source="reelly",
+        title=data.get("name", ""),
+        price=price,
+        location=_location(data),
+        description=first_sentences(first(data.get("short_description"), data.get("overview"), "")),
+        features=dedupe(facilities),
+        image_urls=dedupe(u for u in images if u),
+        details=_details(data, unit_blocks),
+        distances=[
+            Distance(name=p["name"], distance=f"{p['distance_km']:g} km")
+            for p in data.get("map_points") or []
+            if isinstance(p, dict) and p.get("name") and p.get("distance_km") is not None
+        ],
+        payment_plan=_payment_plan(data),
+        listed_contact=_developer(data),
+    )
 
-        amenities = []
-        for a in amenities_raw:
-            if not isinstance(a, dict):
-                continue
-            name = a.get("name", "").strip()
-            img_url = a.get("image", {}).get("url", "")
-            if name and img_url:
-                amenities.append({"title": name, "url": img_url})
 
-        interior_image_urls = [
-            img.get("url", "")
-            for img in data.get("interior", [])
-            if isinstance(img, dict) and "url" in img
-        ]
+def _location(data: dict) -> Location:
+    coords = None
+    raw = data.get("coordinates")
+    if isinstance(raw, str) and "," in raw:
+        lat, lng = (to_number(p) for p in raw.split(",", 1))
+        if lat is not None and lng is not None:
+            coords = Coordinates(lat=lat, lng=lng)
+    name = ", ".join(n for n in (data.get("area"), data.get("city") or "Dubai") if n)
+    return Location(name=name or None, coordinates=coords)
 
-        # Extract basic unit info from first available unit block
-        unit_blocks = data.get("unit_blocks", [])
-        bedrooms = None
-        bathrooms = None
-        area = None
 
-        # Use the first valid unit block (you can enhance this later)
-        for block in unit_blocks:
-            name = block.get("name", "").lower()
-            if "studio" in name:
-                bedrooms = 0
-            elif "1 bedroom" in name:
-                bedrooms = 1
-            elif "2 bedroom" in name:
-                bedrooms = 2
-            elif "1.5 bedroom" in name or "1,5 bedroom" in name:
-                bedrooms = 1.5
-            elif "2.5 bedroom" in name or "2,5 bedroom" in name:
-                bedrooms = 2.5
+def _bedroom_label(block_name: str) -> Optional[float]:
+    name = block_name.lower().replace(",", ".")
+    if "studio" in name:
+        return 0
+    match = re.search(r"(\d+(?:\.\d+)?)\s*(?:bed|br)", name)
+    return float(match.group(1)) if match else None
 
-            area = block.get("units_area_from_m2")
-            if bedrooms is not None:
-                break  # Use the first matched unit block
 
-        # Build Details model
-        details = PropertyDetails(
-            bedrooms=bedrooms,
-            bathrooms=None,  # Not available in Reelly data directly
-            area=str(area) if area else None,
-            completion_date=data.get("completion_datetime"),
-        )
+def _details(data: dict, unit_blocks: list[dict]) -> PropertyDetails:
+    beds = sorted(b for b in (_bedroom_label(u.get("name", "")) for u in unit_blocks) if b is not None)
+    bedrooms = None
+    if beds:
+        fmt = lambda b: "Studio" if b == 0 else f"{b:g}"
+        bedrooms = fmt(beds[0]) if beds[0] == beds[-1] else f"{fmt(beds[0])} – {fmt(beds[-1])}"
 
-        return PropertyRequest(
-            title=title,
-            price=price,
-            location=location,
-            features=features,
-            hero_image_url=hero_image_url,
-            description=description,
-            distances=distances,
-            amenities=amenities,
-            image_urls=interior_image_urls,
-            contact=None,  # Optional, left as None unless extracted elsewhere
-            details=details,
-        )
+    sizes = [to_number(u.get("units_area_from_m2")) for u in unit_blocks]
+    sizes = [s for s in sizes if s]
+    area = None
+    if data.get("min_area"):
+        area = format_area(data["min_area"], data.get("area_unit") or "sqft")
+    elif sizes:
+        area = format_area(min(sizes) * SQM_TO_SQFT, "sqft")
+    if area:
+        area = f"From {area}"
+
+    return PropertyDetails(
+        bedrooms=bedrooms,
+        area=area,
+        completion_date=to_quarter(data.get("completion_datetime")),
+        property_type=dig(unit_blocks, 0, "normalized_type"),
+    )
+
+
+def _payment_plan(data: dict) -> list[PaymentStep]:
+    payments = dig(data, "payment_plans", 0, "Payments") or []
+    steps = []
+    for group in payments:
+        for p in group if isinstance(group, list) else [group]:
+            if isinstance(p, dict) and p.get("Percent_of_payment"):
+                steps.append(
+                    PaymentStep(title=f"{p['Percent_of_payment']}%", detail=p.get("Payment_time") or "")
+                )
+    return steps
+
+
+def _developer(data: dict) -> Optional[ContactInfo]:
+    dev: Any = data.get("developer_data")
+    if not isinstance(dev, dict):
+        return None
+    return ContactInfo(
+        agency_name=dev.get("name"),
+        agency_logo=dig(dev, "logo_image", 0, "url") or dig(dev, "logo_image", "url"),
+        agency_website=dev.get("website"),
+        email=dev.get("email"),
+    )

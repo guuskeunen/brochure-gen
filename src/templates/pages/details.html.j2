@@ -1,0 +1,56 @@
+<section class="page details">
+  <div class="inner">
+    <p class="eyebrow">The residence</p>
+    {% if description %}<p class="intro">{{ description }}</p>{% endif %}
+
+    {% if gallery %}
+    <div class="gallery n{{ gallery | length }}">
+      {% for img in gallery %}<div class="g"><img src="{{ img }}" alt=""></div>{% endfor %}
+    </div>
+    {% endif %}
+
+    {% set has_location = map_image or distances or location_name %}
+    {% if amenities or has_location %}
+    <div class="two-col {{ 'single' if not (amenities and has_location) }}">
+      {% if amenities %}
+      <div>
+        <p class="eyebrow">Amenities</p>
+        <ul class="amenities">
+          {% for a in amenities %}
+          <li><span class="badge"><span class="icon">{{ get_icon(amenity_icon(a)) }}</span></span>{{ a }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if has_location %}
+      <div>
+        <p class="eyebrow">Location</p>
+        {% if map_image %}
+        <div class="map">
+          {% if maps_link %}<a href="{{ maps_link }}">{% endif %}<img src="{{ map_image }}" alt="Map">{% if maps_link %}</a>{% endif %}
+          <span class="attr">{{ map_attribution }}</span>
+        </div>
+        {% endif %}
+        {% if location_name %}
+        <div class="location-name">
+          <span class="icon">{{ get_icon('mdi:map-marker-outline') }}</span>
+          {% if maps_link %}<a href="{{ maps_link }}">{{ location_name }}</a>{% else %}{{ location_name }}{% endif %}
+        </div>
+        {% endif %}
+        {% if distances %}
+        <ul class="distances">
+          {% for d in distances[: (3 if map_image else 6)] %}
+          <li>{{ d.name }}<span class="dots"></span><b>{{ d.distance }}</b></li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  {% include "_cta.html.j2" %}
+  {% if watermark and not plans_page %}<div class="watermark">Made with PropDeck</div>{% endif %}
+</section>

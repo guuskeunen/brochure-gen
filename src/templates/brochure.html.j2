@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>{{ title }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="{{ font_url }}" rel="stylesheet">
+<style>
+{% include "_styles.css.j2" %}
+</style>
+</head>
+<body>
+{% include "pages/cover.html.j2" %}
+{% include "pages/details.html.j2" %}
+{% if plans_page %}
+{% include "pages/plans.html.j2" %}
+{% endif %}
+</body>
+</html>

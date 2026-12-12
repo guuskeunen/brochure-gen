@@ -1,0 +1,59 @@
+{
+  "_comment": "Fictional listing for demos. Photos: Unsplash (free to use under the Unsplash License).",
+  "source": "demo",
+  "title": "Contemporary Beachfront Villa | Private Pool | High ROI",
+  "price": "AED 18,500,000",
+  "location": {
+    "name": "Frond G, Palm Jumeirah, Dubai",
+    "coordinates": { "lat": 25.1162, "lng": 55.1335 }
+  },
+  "description": "Set on the quiet tip of Frond G, this five-bedroom villa opens onto a private beach and an infinity pool that frames the Dubai Marina skyline. Floor-to-ceiling glazing, Italian stone and a chef's kitchen make it equally suited to relaxed family life and grand entertaining.",
+  "features": [
+    "Private Pool",
+    "Private Beach Access",
+    "Sea View",
+    "Smart Home System",
+    "Gym",
+    "Landscaped Garden",
+    "Covered Parking",
+    "24/7 Security",
+    "Maid's Room",
+    "Centrally Air-Conditioned"
+  ],
+  "image_urls": [
+    "https://images.unsplash.com/photo-1613490493576-7fde63acd811?w=1800&q=80&auto=format&fit=crop",
+    "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=1800&q=80&auto=format&fit=crop",
+    "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=1800&q=80&auto=format&fit=crop",
+    "https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?w=1800&q=80&auto=format&fit=crop",
+    "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=1800&q=80&auto=format&fit=crop",
+    "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?w=1800&q=80&auto=format&fit=crop",
+    "https://images.unsplash.com/photo-1600607687644-c7171b42498f?w=1800&q=80&auto=format&fit=crop"
+  ],
+  "details": {
+    "bedrooms": "5",
+    "bathrooms": "6",
+    "area": "7,200 sqft",
+    "completion_date": "Q4 2027",
+    "property_type": "Villa"
+  },
+  "distances": [
+    { "name": "Atlantis The Royal", "distance": "2.4 km" },
+    { "name": "Dubai Marina", "distance": "6.8 km" },
+    { "name": "Mall of the Emirates", "distance": "11 km" },
+    { "name": "Downtown Dubai", "distance": "24 km" },
+    { "name": "DXB Airport", "distance": "38 km" }
+  ],
+  "payment_plan": [
+    { "title": "20%", "detail": "On booking" },
+    { "title": "40%", "detail": "During construction" },
+    { "title": "40%", "detail": "On handover, Q4 2027" }
+  ],
+  "listed_contact": {
+    "name": "Sofia Marin",
+    "phone": "+971 50 123 4567",
+    "whatsapp_link": "https://wa.me/971501234567",
+    "email": "sofia@meridian-estates.example",
+    "agency_name": "Meridian Estates",
+    "agency_website": "meridian-estates.example"
+  }
+}

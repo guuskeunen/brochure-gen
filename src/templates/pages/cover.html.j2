@@ -1,0 +1,67 @@
+<section class="page cover">
+  <div class="cover-hero">
+    {% if hero %}
+    <img src="{{ hero }}" alt="">
+    <div class="shade"></div>
+    {% else %}
+    <div class="placeholder"></div>
+    {% endif %}
+
+    <div class="cover-top">
+      {% if logo %}
+      <div class="logo-card"><img src="{{ logo }}" alt="{{ contact.agency_name or 'Agency logo' }}"></div>
+      {% elif contact.agency_name %}
+      <div class="logo-card"><span class="agency-name">{{ contact.agency_name }}</span></div>
+      {% else %}
+      <span></span>
+      {% endif %}
+      {% if property_type %}<span class="chip">{{ property_type }}</span>{% endif %}
+    </div>
+
+    {% if price %}
+    <div class="price-tag">
+      <div class="label">Price</div>
+      <div class="value">{{ price }}</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="cover-body">
+    {% if tagline %}<p class="tagline">{{ tagline }}</p>{% endif %}
+    <h1>{{ title }}</h1>
+
+    {% if facts %}
+    <div class="facts">
+      {% for icon, label, value in facts %}
+      <div class="fact">
+        <span class="icon">{{ get_icon(icon) }}</span>
+        <div>
+          <div class="value">{{ value }}</div>
+          <div class="label">{{ label }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  {% if contact.name or contact.phone or contact.email %}
+  <div class="agent-card">
+    {% if headshot %}
+    <img class="headshot" src="{{ headshot }}" alt="">
+    {% elif contact.name %}
+    <div class="initials">{{ contact.name.split() | map('first') | join('') | upper | truncate(2, True, '') }}</div>
+    {% endif %}
+    <div class="who">
+      <div class="role">Your agent</div>
+      {% if contact.name %}<div class="name">{{ contact.name }}</div>{% endif %}
+      {% if contact.agency_name %}<div class="agency">{{ contact.agency_name }}</div>{% endif %}
+    </div>
+    <div class="lines">
+      {% if contact.phone %}<a href="tel:{{ contact.phone | replace(' ', '') }}"><span class="icon">{{ get_icon('mdi:phone-outline') }}</span>{{ contact.phone }}</a>{% endif %}
+      {% if contact.email %}<a href="mailto:{{ contact.email }}"><span class="icon">{{ get_icon('mdi:email-outline') }}</span>{{ contact.email }}</a>{% endif %}
+      {% if agency_website %}<a href="{{ agency_website }}"><span class="icon">{{ get_icon('mdi:web') }}</span>{{ agency_website_label }}</a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+</section>

@@ -41,3 +41,10 @@ ehthumbs.db
 
 # debugging files
 debug.html
+
+# Node
+node_modules/
+frontend/dist/
+
+# Image/map/tile cache
+.cache/

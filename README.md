@@ -14,8 +14,9 @@ pick a brand colour and typography, and download the PDF. The preview updates li
   <img src="docs/brochure-plan.png" alt="Brochure payment plan page" width="32%">
 </p>
 
-Example output: [examples/demo-brochure.pdf](examples/demo-brochure.pdf). The demo listing
-is fictional; its photos come from [Unsplash](https://unsplash.com/license).
+Example output: [docs/demo-brochure.pdf](docs/demo-brochure.pdf). The demo listing
+is fictional; its photos come from [Unsplash](https://unsplash.com/license), so it is safe to
+use in demos and videos.
 
 ## Features
 
@@ -32,6 +33,25 @@ is fictional; its photos come from [Unsplash](https://unsplash.com/license).
 - **AI copywriting** (optional, OpenAI): headline, tagline and a two-sentence description.
   Without a key, a rule-based clean-up strips listing fluff like "High ROI".
 - **Print-ready PDF** rendered with Playwright/Chromium. The preview and the PDF share the same HTML.
+
+## The brochure
+
+Three A4 pages; sections hide themselves when the listing has no data for them.
+
+1. **Cover**: hero photo with agency logo and property type, price tag, tagline, headline,
+   key facts (bedrooms, bathrooms, size, handover) and the agent card.
+2. **Details**: description, three-photo gallery, top 8 amenities with icons, map with the
+   nearest landmarks, and a call-to-action band with WhatsApp and phone buttons.
+3. **Plans** (only with a payment plan or floor plan): payment timeline, floor plan, two more
+   photos and the call-to-action band.
+
+## Recording a demo
+
+1. Run `./scripts/dev.sh` and open http://localhost:5173.
+2. Click **Try the demo listing**, or **Start blank** and upload your own photos.
+3. Fill in the agent (or accept the listing's agent), switch colours and typography; the
+   preview updates as you go. Use the expand button above the preview to zoom to full width.
+4. Click **Download PDF**.
 
 ## Quick start
 
@@ -88,9 +108,16 @@ src/
   icons.py           Iconify icons (cached in src/assets/icons) and amenity matching
 frontend/            Vite + React + Tailwind brochure studio
 tests/               parser tests against examples/*.json, API + PDF smoke test
+examples/            demo listing + sample Bayut / Reelly API payloads
+docs/                screenshots, demo PDF, roadmap, archive
 ```
 
 Run the tests with `uv run --group dev pytest`.
+
+## Docs
+
+- [docs/ROADMAP.md](docs/ROADMAP.md): what's next
+- [docs/archive/](docs/archive/): the v0 prototype's design notes, todo list and brochure output
 
 ## License
 

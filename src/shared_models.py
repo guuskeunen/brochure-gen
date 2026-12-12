@@ -76,6 +76,7 @@ class BrochureOptions(BaseModel):
     hero_image_url: Optional[str] = None  # None: pick the best image automatically
     tagline: Optional[str] = None  # short line above the title, e.g. location
     cta_text: str = "Book your private viewing"
+    feature_agent: bool = False  # larger agent photo and name on the cover
     show_map: bool = True
     show_floor_plan: bool = True
     show_payment_plan: bool = True

@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from src.brochure import render_html, render_pdf
 from src.config import CORS_ORIGINS, GOOGLE_MAPS_API_KEY, OPENAI_MODEL, ROOT_DIR
 from src.copywriter import ai_available, write_copy
+from src.image_utils import to_data_uri
 from src.extractors.base import EXTRACTORS, extract_listing
 from src.shared_models import BrochureRequest, EnhanceResponse, ExtractRequest, Listing
 
@@ -40,7 +41,12 @@ def get_config():
 
 @app.get("/api/demo", response_model=Listing)
 def get_demo_listing():
-    return Listing(**json.loads(DEMO_LISTING.read_text()))
+    listing = Listing(**json.loads(DEMO_LISTING.read_text()))
+    contact = listing.listed_contact
+    if contact and contact.agency_logo and not contact.agency_logo.startswith(("http", "data:")):
+        logo = DEMO_LISTING.parent / contact.agency_logo  # local asset next to the demo file
+        contact.agency_logo = to_data_uri(logo.read_bytes(), "image/png")
+    return listing
 
 
 @app.post("/api/extract", response_model=Listing)

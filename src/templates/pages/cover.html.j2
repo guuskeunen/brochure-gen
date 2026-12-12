@@ -1,4 +1,4 @@
-<section class="page cover">
+<section class="page cover{{ ' featured-agent' if feature_agent }}">
   <div class="cover-hero">
     {% if hero %}
     <img src="{{ hero }}" alt="">
@@ -58,6 +58,7 @@
       {% if contact.agency_name %}<div class="agency">{{ contact.agency_name }}</div>{% endif %}
     </div>
     <div class="lines">
+      {% if feature_agent and contact.whatsapp_link %}<a href="{{ contact.whatsapp_link }}"><span class="icon">{{ get_icon('mdi:whatsapp') }}</span>Chat on WhatsApp</a>{% endif %}
       {% if contact.phone %}<a href="tel:{{ contact.phone | replace(' ', '') }}"><span class="icon">{{ get_icon('mdi:phone-outline') }}</span>{{ contact.phone }}</a>{% endif %}
       {% if contact.email %}<a href="mailto:{{ contact.email }}"><span class="icon">{{ get_icon('mdi:email-outline') }}</span>{{ contact.email }}</a>{% endif %}
       {% if agency_website %}<a href="{{ agency_website }}"><span class="icon">{{ get_icon('mdi:web') }}</span>{{ agency_website_label }}</a>{% endif %}

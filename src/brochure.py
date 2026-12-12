@@ -174,6 +174,7 @@ def build_context(req: BrochureRequest) -> dict:
         "agency_website_label": re.sub(r"^https?://(www\.)?", "", website).rstrip("/"),
         "cta_text": options.cta_text,
         "watermark": options.watermark,
+        "feature_agent": options.feature_agent,
         "plans_page": plans_page,
     }
     print(f"🧱 Brochure context ready in {time.perf_counter() - started:.1f}s")

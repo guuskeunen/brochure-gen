@@ -76,7 +76,7 @@ body {
   display: flex; align-items: center;
   box-shadow: 0 6px 24px rgba(0,0,0,.12);
 }
-.logo-card img { height: 30px; max-width: 170px; object-fit: contain; display: block; }
+.logo-card img { height: 40px; max-width: 230px; object-fit: contain; display: block; }
 .logo-card .agency-name { font-weight: 600; font-size: 13px; letter-spacing: .04em; }
 .chip {
   background: rgba(255,255,255,.16);
@@ -142,6 +142,17 @@ body {
 .agent-card .lines { display: grid; gap: 7px; font-size: 12.5px; text-align: left; }
 .agent-card .lines a { color: var(--ink); text-decoration: none; display: flex; align-items: center; gap: 8px; }
 .agent-card .lines .icon { color: var(--brand-text); font-size: 15px; }
+
+/* featured agent: more room for the person, slightly shorter hero */
+.featured-agent .cover-hero { height: 610px; }
+.featured-agent .agent-card { padding: 20px 24px 20px 20px; gap: 22px; border-radius: 20px; }
+.featured-agent .agent-card .headshot,
+.featured-agent .agent-card .initials { width: 112px; height: 112px; border-radius: 16px; border: 0; }
+.featured-agent .agent-card .initials { font-size: 38px; }
+.featured-agent .agent-card .name { font-size: 28px; color: var(--brand-text); margin-top: 5px; }
+.featured-agent .agent-card .agency { font-size: 13px; }
+.featured-agent .agent-card .lines { font-size: 13.5px; gap: 9px; }
+.featured-agent .agent-card .lines .icon { font-size: 16px; }
 
 /* ---------- inner pages ---------- */
 .inner { padding: 52px 48px 0; }

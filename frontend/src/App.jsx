@@ -26,6 +26,7 @@ const DEFAULT_OPTIONS = {
   font_name: "Playfair Display",
   body_font_name: "Inter",
   cta_text: "Book your private viewing",
+  feature_agent: false,
   show_map: true,
   show_floor_plan: true,
   show_payment_plan: true,

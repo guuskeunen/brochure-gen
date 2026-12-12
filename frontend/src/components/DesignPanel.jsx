@@ -80,6 +80,7 @@ export default function DesignPanel({ options, setOptions, listing }) {
       </Field>
 
       <div className="mt-4 divide-y divide-stone-100">
+        <Toggle label="Feature the agent" description="Larger photo and name on the cover" checked={options.feature_agent} onChange={(v) => set({ feature_agent: v })} />
         <Toggle label="Location map" description="Styled in your brand colour" checked={options.show_map} onChange={(v) => set({ show_map: v })} />
         {listing?.payment_plan?.length > 0 && (
           <Toggle label="Payment plan" checked={options.show_payment_plan} onChange={(v) => set({ show_payment_plan: v })} />

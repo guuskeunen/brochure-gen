@@ -1,5 +1,5 @@
 {
-  "_comment": "Fictional listing and agency for demos. Photos: Unsplash (free to use under the Unsplash License). Logo: made for this demo.",
+  "_comment": "Fictional listing and agency for demos. Photos: Unsplash (free to use under the Unsplash License). Logo: made for this demo. Agent headshot: Unsplash stock photo; the agent is fictional.",
   "source": "demo",
   "title": "Contemporary Beachfront Villa | Private Pool | High ROI",
   "price": "AED 18,500,000",
@@ -53,6 +53,7 @@
     "phone": "+971 50 123 4567",
     "whatsapp_link": "https://wa.me/971501234567",
     "email": "sofia@meridian-estates.example",
+    "headshot": "demo-assets/agent-headshot.jpg",
     "agency_name": "Meridian Estates",
     "agency_logo": "demo-assets/meridian-estates-logo.png",
     "agency_website": "meridian-estates.example"

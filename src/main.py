@@ -43,9 +43,14 @@ def get_config():
 def get_demo_listing():
     listing = Listing(**json.loads(DEMO_LISTING.read_text()))
     contact = listing.listed_contact
-    if contact and contact.agency_logo and not contact.agency_logo.startswith(("http", "data:")):
-        logo = DEMO_LISTING.parent / contact.agency_logo  # local asset next to the demo file
-        contact.agency_logo = to_data_uri(logo.read_bytes(), "image/png")
+    if contact:
+        # Demo images stored next to the demo file are inlined as data URIs.
+        for field in ("headshot", "agency_logo"):
+            value = getattr(contact, field)
+            if value and not value.startswith(("http", "data:")):
+                path = DEMO_LISTING.parent / value
+                mime = "image/png" if path.suffix == ".png" else "image/jpeg"
+                setattr(contact, field, to_data_uri(path.read_bytes(), mime))
     return listing
 
 

@@ -18,8 +18,9 @@ pick a brand colour and typography, and download the PDF. The preview updates li
   <img src="docs/ui.png" alt="PropDeck brochure studio with live preview" width="100%">
 </p>
 
-The demo listing is fictional (agency logo made for the demo); its photos come from [Unsplash](https://unsplash.com/license), so it is safe to
-use in demos and videos.
+The demo listing, agent and agency are fictional: property photos and the agent headshot come from
+[Unsplash](https://unsplash.com/license), the agency logo was made for the demo
+([details](examples/demo-assets/README.md)). Safe to use in demos and videos.
 
 ## Features
 
@@ -30,7 +31,7 @@ use in demos and videos.
   pick your own cover, exclude photos or upload new ones.
 - **Agent branding**: headshot, name, phone (WhatsApp link added automatically), email,
   agency name, logo and website, remembered in the browser.
-- **Design controls**: 8 curated brand colours or any hex, 6 typography pairings,
+- **Design controls**: 8 curated brand colours (Onyx black by default) or any hex, 6 typography pairings,
   custom call to action, and toggles for a featured agent card, the map, payment plan,
   floor plan and credit line.
 - **Location map** styled in the brand colour (OpenStreetMap; Google Static Maps if a key is set).

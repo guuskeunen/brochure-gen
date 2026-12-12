@@ -70,7 +70,7 @@ class Listing(BaseModel):
 
 
 class BrochureOptions(BaseModel):
-    brand_color: str = "#1F3A5F"
+    brand_color: str = "#1C1C1E"
     font_name: str = "Playfair Display"
     body_font_name: str = "Inter"
     hero_image_url: Optional[str] = None  # None: pick the best image automatically

@@ -22,7 +22,7 @@ const EMPTY_CONTACT = {
 };
 
 const DEFAULT_OPTIONS = {
-  brand_color: "#1f3a5f",
+  brand_color: "#1c1c1e",
   font_name: "Playfair Display",
   body_font_name: "Inter",
   cta_text: "Book your private viewing",

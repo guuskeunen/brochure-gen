@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PropDeck · From listing link to luxury brochure</title>
+<meta name="description" content="Turn a property listing link into a polished, print-ready A4 brochure in seconds. For real estate agents and agencies.">
+<meta property="og:title" content="PropDeck · From listing link to luxury brochure">
+<meta property="og:description" content="Paste a listing link, add your branding, download a print-ready PDF.">
+<meta property="og:image" content="https://guuskeunen.github.io/brochure-gen/hero.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314161a'/%3E%3Cpath d='M8 15.5 16 9l8 6.5V24h-5.5v-5h-5v5H8z' fill='none' stroke='%23d6b77a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#14161a; --muted:#6b665e; --canvas:#ebe8e3; --gold:#9a7a3c; --line:#e2ded7; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font-family: Inter, system-ui, sans-serif; color: var(--ink); background: #fff; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px; }
+  .display { font-family: 'Playfair Display', Georgia, serif; font-weight: 500; letter-spacing: -.015em; }
+  em.gold { color: var(--gold); }
+
+  nav { position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,.85); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; height: 64px; gap: 28px; }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: 'Playfair Display', serif; font-size: 21px; }
+  .brand svg { width: 30px; height: 30px; }
+  nav .links { margin-left: auto; display: flex; gap: 24px; font-size: 14px; color: var(--muted); }
+  nav .links a { text-decoration: none; } nav .links a:hover { color: var(--ink); }
+
+  .btn { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 22px; border-radius: 999px; font-weight: 500; font-size: 14.5px; text-decoration: none; transition: transform .15s, background .15s; }
+  .btn:active { transform: scale(.98); }
+  .btn.dark { background: var(--ink); color: #fff; } .btn.dark:hover { background: #000; }
+  .btn.light { background: #fff; border: 1px solid var(--line); } .btn.light:hover { border-color: #cfc9bf; }
+  .btn svg { width: 17px; height: 17px; }
+
+  header.hero { background: radial-gradient(circle at 50% 0%, #f7f5f1 0%, var(--canvas) 75%); padding: 84px 0 0; text-align: center; overflow: hidden; }
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .24em; text-transform: uppercase; color: var(--gold); }
+  .hero h1 { font-size: clamp(40px, 6vw, 72px); line-height: 1.04; margin: 18px auto 0; max-width: 900px; }
+  .hero p.lead { font-size: 19px; color: var(--muted); max-width: 640px; margin: 22px auto 0; line-height: 1.55; }
+  .hero .ctas { display: flex; gap: 12px; justify-content: center; margin-top: 34px; flex-wrap: wrap; }
+  .video { margin: 56px auto 0; max-width: 1080px; border-radius: 16px 16px 0 0; overflow: hidden; box-shadow: 0 40px 90px -30px rgba(20,22,26,.45); background: #fff; }
+  .video .bar { height: 34px; background: #f1efeb; display: flex; align-items: center; gap: 7px; padding: 0 14px; }
+  .video .bar span { width: 10px; height: 10px; border-radius: 50%; background: #d6d2cb; }
+  .video video { display: block; width: 100%; }
+
+  section { padding: 104px 0; }
+  section.alt { background: #faf9f7; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .head { text-align: center; max-width: 720px; margin: 0 auto 52px; }
+  .head h2 { font-size: clamp(32px, 4vw, 46px); line-height: 1.1; margin: 14px 0 0; }
+  .head p { color: var(--muted); font-size: 17px; line-height: 1.6; margin: 16px 0 0; }
+  img.shot { display: block; width: 100%; border-radius: 14px; }
+
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .step { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 28px; }
+  .step .n { font-family: 'Playfair Display', serif; font-size: 30px; color: var(--gold); }
+  .step h3 { margin: 10px 0 6px; font-size: 17px; }
+  .step p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
+
+  .looks { display: grid; grid-template-columns: 1fr 1.1fr; gap: 64px; align-items: center; }
+  .looks .cover { width: 100%; max-width: 460px; justify-self: center; border-radius: 4px; box-shadow: 0 40px 80px -28px rgba(20,22,26,.45); transition: opacity .25s; }
+  .swatches { display: grid; gap: 10px; margin-top: 28px; }
+  .swatch { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); background: #fff; cursor: pointer; text-align: left; font: inherit; transition: border-color .15s, box-shadow .15s; }
+  .swatch:hover { border-color: #cfc9bf; }
+  .swatch.on { border-color: var(--ink); box-shadow: 0 6px 20px -10px rgba(0,0,0,.25); }
+  .swatch i { width: 30px; height: 30px; border-radius: 50%; flex: none; }
+  .swatch b { display: block; font-size: 15px; } .swatch small { color: var(--muted); font-size: 13px; }
+
+  .uses { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .use { border-radius: 22px; padding: 36px; background: var(--canvas); }
+  .use.dark { background: var(--ink); color: #fff; } .use.dark p { color: #bdb8b0; }
+  .use h3 { font-size: 26px; margin: 14px 0 10px; }
+  .use p { color: var(--muted); line-height: 1.6; margin: 0; font-size: 15.5px; }
+  .use svg { width: 30px; height: 30px; color: var(--gold); }
+
+  .why { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
+  .why h2 { font-size: clamp(30px, 3.6vw, 42px); line-height: 1.12; margin: 14px 0 0; }
+  .why .big { font-family: 'Playfair Display', serif; font-size: 24px; line-height: 1.45; margin: 0 0 18px; }
+  .why p { color: var(--muted); line-height: 1.65; font-size: 16px; margin: 0 0 14px; }
+
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
+  .feature { background: #fff; padding: 26px; }
+  .feature h3 { font-size: 15.5px; margin: 0 0 6px; } .feature p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
+
+  .run { background: var(--ink); color: #fff; border-radius: 26px; padding: 56px; display: grid; grid-template-columns: 1fr 1.1fr; gap: 44px; align-items: center; }
+  .run h2 { font-size: 38px; margin: 12px 0 14px; } .run p { color: #bdb8b0; line-height: 1.6; margin: 0 0 24px; }
+  pre { margin: 0; background: #1f2228; border-radius: 16px; padding: 24px; font-size: 13.5px; line-height: 1.75; color: #e9e4da; overflow-x: auto; }
+  pre .c { color: #8a857c; }
+  .run .btn.light { background: transparent; color: #fff; border-color: #3a3d44; }
+
+  footer { padding: 40px 0 56px; color: var(--muted); font-size: 13px; text-align: center; line-height: 1.7; }
+
+  @media (max-width: 860px) {
+    .steps, .uses, .why, .looks, .run, .features { grid-template-columns: 1fr; }
+    nav .links { display: none; }
+    .run { padding: 32px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#">
+      <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#14161a"/><path d="M8 15.5 16 9l8 6.5V24h-5.5v-5h-5v5H8z" fill="none" stroke="#d6b77a" stroke-width="2" stroke-linejoin="round"/></svg>
+      PropDeck
+    </a>
+    <div class="links">
+      <a href="#how">How it works</a>
+      <a href="#looks">Design</a>
+      <a href="#why">Why PropDeck</a>
+      <a href="#run">Run it</a>
+    </div>
+    <a class="btn dark" href="https://github.com/guuskeunen/brochure-gen" style="height:38px;padding:0 16px;font-size:13.5px">GitHub</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Brochure studio for real estate</div>
+    <h1 class="display">From listing link to <em class="gold">luxury brochure</em> in seconds.</h1>
+    <p class="lead">For agents and agencies who share listings on WhatsApp and email, and hand out printed leaflets at open houses and viewings.</p>
+    <div class="ctas">
+      <a class="btn dark" href="demo-brochure.pdf">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 12-4-4m4 4 4-4M2 17l.6 2.4A2 2 0 0 0 4.5 21h15a2 2 0 0 0 1.9-1.6L22 17"/></svg>
+        Sample brochure (PDF)
+      </a>
+      <a class="btn light" href="#run">Run it yourself</a>
+    </div>
+    <div class="video">
+      <div class="bar"><span></span><span></span><span></span></div>
+      <video src="demo.mp4" poster="ui.png" autoplay muted loop playsinline></video>
+    </div>
+  </div>
+</header>
+
+<section id="how">
+  <div class="wrap">
+    <div class="head">
+      <div class="eyebrow">How it works</div>
+      <h2 class="display">Paste a link. Add your brand. <em class="gold">Done.</em></h2>
+      <p>PropDeck pulls the photos, price, specs, location and amenities from the listing and lays them out as a brochure you can send or print.</p>
+    </div>
+    <img class="shot" src="before-after.jpg" alt="Before: a cluttered listing page. After: a branded brochure" loading="lazy">
+    <div class="steps" style="margin-top:28px">
+      <div class="step"><div class="n">01</div><h3>Paste a listing link</h3><p>Bayut, Reelly or any listing page. Or start blank and upload your own photos.</p></div>
+      <div class="step"><div class="n">02</div><h3>Make it yours</h3><p>Your headshot, logo and contact details, brand colour and typography. Saved for next time.</p></div>
+      <div class="step"><div class="n">03</div><h3>Send or print</h3><p>A print-ready A4 PDF with working WhatsApp and phone links, a map and your call to action.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="looks" class="alt">
+  <div class="wrap looks">
+    <img class="cover" id="cover" src="variants/onyx.jpg" alt="Brochure cover">
+    <div>
+      <div class="eyebrow">Your brand, one click</div>
+      <h2 class="display" style="font-size:clamp(30px,3.6vw,44px);line-height:1.1;margin:14px 0 0">Every detail follows your colour.</h2>
+      <p style="color:var(--muted);font-size:17px;line-height:1.6;margin:16px 0 0">The price tag, icons, call to action and even the map marker. Pick one of eight curated colours or any hex, and one of six typography pairings.</p>
+      <div class="swatches">
+        <button class="swatch on" data-img="variants/onyx.jpg"><i style="background:#1c1c1e"></i><span><b>Onyx</b><small>Classic · Playfair Display &amp; Inter</small></span></button>
+        <button class="swatch" data-img="variants/emerald.jpg"><i style="background:#0f766e"></i><span><b>Emerald</b><small>Editorial · Cormorant Garamond &amp; Montserrat</small></span></button>
+        <button class="swatch" data-img="variants/champagne.jpg"><i style="background:#b08d57"></i><span><b>Champagne</b><small>Modern · DM Serif Display &amp; DM Sans</small></span></button>
+        <button class="swatch" data-img="variants/midnight.jpg"><i style="background:#1f3a5f"></i><span><b>Midnight</b><small>Gallery · Marcellus &amp; Jost</small></span></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="uses">
+      <div class="use dark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5Z"/></svg>
+        <h3 class="display">Send it to clients</h3>
+        <p>Share a polished PDF on WhatsApp or email instead of a portal link full of ads. Clients tap to call or message you straight from the brochure.</p>
+      </div>
+      <div class="use">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>
+        <h3 class="display">Print it for open houses</h3>
+        <p>A4 layout with print-safe colours and crisp images: hand out leaflets at open houses and viewings that look like they came from a design studio.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="why" class="alt">
+  <div class="wrap why">
+    <div>
+      <div class="eyebrow">Why not just ask ChatGPT or Claude?</div>
+      <h2 class="display">Because they can't get to the listing.</h2>
+    </div>
+    <div>
+      <p class="big">Property portals block bots, so a chat assistant can't open a listing link and read its photos, price, specs and location.</p>
+      <p>You would have to copy everything in by hand. PropDeck gets that data through the platforms' APIs and puts it straight into the brochure.</p>
+      <p>Writing the copy and laying out a page, a language model can do well, and PropDeck uses one for the copy too. What it adds there is convenience: the same branded layout every time, the best photo picked as the cover, and a print-ready PDF in a few clicks instead of a conversation.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="head">
+      <div class="eyebrow">What's inside</div>
+      <h2 class="display">Everything a listing brochure needs</h2>
+    </div>
+    <div class="features">
+      <div class="feature"><h3>Listing import</h3><p>Bayut and Reelly through their APIs, plus any page with structured listing data.</p></div>
+      <div class="feature"><h3>Smart cover photo</h3><p>The most striking photo is picked automatically. Change it with one click.</p></div>
+      <div class="feature"><h3>AI copywriting</h3><p>A clean headline, tagline and two-sentence description, without the "High ROI" fluff.</p></div>
+      <div class="feature"><h3>Agent branding</h3><p>Headshot, logo, phone with automatic WhatsApp link, email and website.</p></div>
+      <div class="feature"><h3>Branded map</h3><p>Location map in your colour, with the nearest landmarks and distances.</p></div>
+      <div class="feature"><h3>Payment plans</h3><p>Off-plan payment plans and floor plans get their own page when available.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="run" style="padding-top:0">
+  <div class="wrap">
+    <div class="run">
+      <div>
+        <div class="eyebrow">Open source</div>
+        <h2 class="display">Run it yourself</h2>
+        <p>Python + FastAPI backend, React studio, Chromium for the PDF. Works without any API keys: try the demo listing or start blank.</p>
+        <a class="btn light" href="https://github.com/guuskeunen/brochure-gen">View on GitHub →</a>
+      </div>
+<pre><span class="c"># Python deps and the PDF renderer</span>
+uv sync
+uv run playwright install chromium
+
+<span class="c"># optional: OpenAI, Bayut, Reelly, Google Maps keys</span>
+cp .env.example .env
+
+<span class="c"># API on :8000, studio on localhost:5173</span>
+./scripts/dev.sh</pre>
+    </div>
+  </div>
+</section>
+
+<footer>
+  PropDeck · The demo listing, agent and agency are fictional. Photos: Unsplash. Map data © OpenStreetMap contributors.<br>
+  <a href="https://github.com/guuskeunen/brochure-gen">github.com/guuskeunen/brochure-gen</a>
+</footer>
+
+<script>
+  const cover = document.getElementById("cover");
+  document.querySelectorAll(".swatch").forEach((btn) => {
+    new Image().src = btn.dataset.img; // preload
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".swatch").forEach((b) => b.classList.toggle("on", b === btn));
+      cover.style.opacity = 0;
+      setTimeout(() => { cover.src = btn.dataset.img; cover.onload = () => (cover.style.opacity = 1); }, 180);
+    });
+  });
+</script>
+</body>
+</html>

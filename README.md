@@ -39,6 +39,22 @@ The demo listing, agent and agency are fictional: property photos and the agent 
   Without a key, a rule-based clean-up strips listing fluff like "High ROI".
 - **Print-ready PDF** rendered with Playwright/Chromium. The preview and the PDF share the same HTML.
 
+## Why not just ask ChatGPT or Claude?
+
+You can, and PropDeck uses an AI model for the copywriting. But a general chat assistant
+starts from scratch every time:
+
+- **Same layout every time.** Every brochure uses the same tested A4 layout, with your colours,
+  fonts, logo and contact details. No prompting, no drift between brochures.
+- **Listing data, not copy-paste.** Photos, price, specs, location, amenities and payment plan
+  come straight from the listing link and go into the right places.
+- **Photo selection.** The most striking photo is picked as the cover automatically, and you can
+  change it with one click.
+- **Print-ready output.** You get an A4 PDF with a map, icons and working WhatsApp and phone
+  links, not text to lay out yourself.
+- **Seconds, not a conversation.** Paste a link, check the preview, download. Your branding is
+  remembered for the next listing.
+
 ## The brochure
 
 Three A4 pages; sections hide themselves when the listing has no data for them.

@@ -1,253 +1,277 @@
-# src/extractors/bayut.py
+"""Bayut listings via a RapidAPI Bayut API.
 
-import requests
+Bayut's own site sits behind a bot challenge, so listing data comes from a
+RapidAPI provider. Providers return one of two shapes, and `parse_bayut` reads
+both:
+
+* "snake" shape (see examples/bayut_listing.json): media.photos, details.bedrooms,
+  area.built_up, location.{city,community,...}, agent.contact, ...
+* "camel" shape, mirroring Bayut's internal index (bayut10/bayut14 hosts):
+  photos[], coverPhoto, rooms, baths, area (sqm), geography, location[] ...
+"""
+
 import re
-import os
+from typing import Any, Optional
+
 from fastapi import HTTPException
-from src.config import BAYUT_BASE_URL, BAYUT_HEADERS
-from src.shared_models import PropertyRequest, PropertyDetails, Coordinates, Location
-from datetime import datetime
+
+from src.config import BAYUT_API_HOST, BAYUT_API_KEY, BAYUT_DETAILS_PATH, BAYUT_ID_PARAM
+from src.extractors.common import (
+    SQM_TO_SQFT,
+    dedupe,
+    dig,
+    first,
+    first_sentences,
+    format_area,
+    format_price,
+    get_json,
+    to_number,
+    to_quarter,
+    whatsapp_link,
+)
+from src.shared_models import (
+    ContactInfo,
+    Coordinates,
+    Listing,
+    Location,
+    PaymentStep,
+    PropertyDetails,
+)
+
+BAYUT_THUMBNAIL = "https://images.bayut.com/thumbnails/{id}-800x600.jpeg"
 
 
-def _first(*vals):
-    for v in vals:
-        if v not in (None, "", [], {}):
-            return v
-    return None
-
-
-def _photo_urls(obj) -> list[str]:
-    urls: list[str] = []
-
-    # coverPhoto can be dict with .url / .original_url / .src, or a string
-    cp = _first(
-        obj.get("coverPhoto"),
-        obj.get("cover_photo"),
-        obj.get("cover"),
-    )
-    if isinstance(cp, dict):
-        u = _first(cp.get("url"), cp.get("original_url"), cp.get("src"))
-        if u:
-            urls.append(u)
-    elif isinstance(cp, str):
-        urls.append(cp)
-
-    # photos can be list of dicts/strings, or nested under media/images
-    photos = _first(obj.get("photos"), obj.get("images"), obj.get("media"))
-    if isinstance(photos, dict):
-        photos = _first(photos.get("photos"), photos.get("images"))
-
-    if isinstance(photos, list):
-        for ph in photos:
-            if isinstance(ph, dict):
-                u = _first(ph.get("url"), ph.get("original_url"), ph.get("src"))
-                if u:
-                    urls.append(u)
-            elif isinstance(ph, str):
-                urls.append(ph)
-
-    # de-dupe, keep order
-    seen = set()
-    dedup = []
-    for u in urls:
-        if u and u not in seen:
-            seen.add(u)
-            dedup.append(u)
-    return dedup
-
-
-def _coords(obj) -> Coordinates:
-    # Bayut10 commonly returns geography: { lat, lng }
-    geo = _first(
-        obj.get("geography"),
-        obj.get("geolocation"),
-        (
-            obj.get("location", {}).get("coordinates")
-            if isinstance(obj.get("location"), dict)
-            else None
-        ),
-    )
-    lat = lng = None
-    if isinstance(geo, dict):
-        lat = _first(geo.get("lat"), geo.get("latitude"))
-        lng = _first(geo.get("lng"), geo.get("lon"), geo.get("longitude"))
-    return Coordinates(lat=lat, lng=lng)
-
-
-def _location(obj) -> Location:
-    # Bayut10 usually returns: location: [{name: ...}, {name: ...}, ...]
-    loc_list = obj.get("location")
-    parts: list[str] = []
-    if isinstance(loc_list, list):
-        for item in loc_list:
-            if isinstance(item, dict):
-                name = _first(item.get("name"), item.get("localizedName"))
-                if name:
-                    parts.append(name)
-    elif isinstance(loc_list, dict):
-        # older shape fallback
-        for key in ["country", "city", "community", "sub_community", "cluster"]:
-            v = loc_list.get(key)
-            if isinstance(v, dict) and v.get("name"):
-                parts.append(v["name"])
-            elif isinstance(v, str):
-                parts.append(v)
-
-    return Location(
-        name=", ".join(parts) if parts else "Unknown",
-        coordinates=_coords(obj),
-    )
+def bayut_listing_id(url: str) -> Optional[str]:
+    match = re.search(r"details-(\d+)\.html", url)
+    if match:
+        return match.group(1)
+    url = url.strip()
+    return url if url.isdigit() else None
 
 
 class BayutExtractor:
-    def __init__(self):
-        self.base_url = BAYUT_BASE_URL.rstrip("/")
-        self.headers = BAYUT_HEADERS
+    name = "Bayut"
 
-    def extract(self, url: str) -> PropertyRequest:
-        external_id = self._extract_property_id(url)
-        if not external_id:
-            # also allow passing a raw numeric id
-            if isinstance(url, str) and url.isdigit():
-                external_id = url
-            else:
-                print("🛑 ERROR: Invalid Bayut URL:", url)
-                raise HTTPException(status_code=400, detail="Invalid Bayut URL")
+    @staticmethod
+    def matches(url: str) -> bool:
+        return "bayut." in url.lower() or url.strip().isdigit()
 
-        # ✅ Bayut10 uses /details?externalId=...
-        full_url = f"{self.base_url}/details"
-        params = {"externalId": external_id}
+    @staticmethod
+    def available() -> bool:
+        return bool(BAYUT_API_KEY)
 
-        try:
-            resp = requests.get(
-                full_url, headers=self.headers, params=params, timeout=10
-            )
-            resp.raise_for_status()
-            payload = resp.json()
-        except requests.HTTPError as e:
-            if e.response is not None and e.response.status_code == 404:
-                raise HTTPException(status_code=404, detail="Bayut: property not found")
-            print("🛑 ERROR in Bayut API request:", e)
-            raise HTTPException(status_code=502, detail=f"Bayut API error: {e}")
-        except Exception as e:
-            print("🛑 ERROR in Bayut API response parsing:", e)
-            raise HTTPException(status_code=500, detail="Invalid JSON from Bayut")
-
-        # Some providers wrap with {"result": {...}}
-        data = (
-            payload.get("result")
-            if isinstance(payload, dict) and "result" in payload
-            else payload
-        )
-        if not isinstance(data, dict):
+    def extract(self, url: str) -> Listing:
+        listing_id = bayut_listing_id(url)
+        if not listing_id:
             raise HTTPException(
-                status_code=502, detail="Unexpected Bayut response shape"
+                400, "That doesn't look like a Bayut listing link (…/property/details-123.html)."
+            )
+        if not BAYUT_API_KEY:
+            raise HTTPException(
+                503, "Bayut import needs BAYUT_API_KEY (RapidAPI) in .env. Try the demo listing instead."
             )
 
-        # ----- Map fields with fallbacks (Bayut10) -----
-        title = _first(data.get("title"), data.get("name"), "Untitled")
-
-        # price -> try AED, or generic value
-        price_num = _first(
-            data.get("price"), data.get("priceValue"), data.get("priceAED")
+        payload = get_json(
+            f"https://{BAYUT_API_HOST}{BAYUT_DETAILS_PATH}",
+            source=self.name,
+            params={BAYUT_ID_PARAM: listing_id},
+            headers={"x-rapidapi-key": BAYUT_API_KEY, "x-rapidapi-host": BAYUT_API_HOST},
         )
-        try:
-            price = f"AED {int(float(price_num)):,}" if price_num is not None else "N/A"
-        except Exception:
-            price = "N/A"
+        # Providers wrap the listing in different envelopes.
+        data = first(dig(payload, "data"), dig(payload, "result"), payload)
+        if isinstance(data, list):
+            data = data[0] if data else None
+        if not isinstance(data, dict) or not first(data.get("title"), data.get("price")):
+            raise HTTPException(502, "Bayut: unexpected API response, no listing found in it.")
 
-        # description (defensive)
-        description = (
-            _first(
-                data.get("description"),
-                data.get("description_l1"),
-                data.get("desc"),
-                "",
-            )
-            or ""
-        ).strip()
+        listing = parse_bayut(data)
+        listing.source_url = url
+        return listing
 
-        # images
-        image_urls = _photo_urls(data)
-        hero_image_url = image_urls[0] if image_urls else None
 
-        # amenities often come as list of groups/strings
-        amenities: list[str] = []
-        raw_amen = _first(data.get("amenities"), data.get("amenities_l1"))
-        if isinstance(raw_amen, list):
-            for g in raw_amen:
-                if isinstance(g, dict):
-                    # some shapes: {"amenities": ["Pool", ...]} or {"items": ["Pool"]}
-                    items = _first(g.get("items"), g.get("amenities"), g.get("list"))
-                    if isinstance(items, list):
-                        amenities.extend(
-                            [item for item in items if isinstance(item, str)]
-                        )
-                elif isinstance(g, str):
-                    amenities.append(g)
+# ---------------------------------------------------------------- parsing
 
-        # details
-        rooms = _first(data.get("rooms"), data.get("bedrooms"))
-        baths = _first(data.get("baths"), data.get("bathrooms"))
-        area = _first(data.get("area"), data.get("size"))
-        area_unit = _first(data.get("areaUnit"), data.get("unit"), "sqft")
-        area_str = None
-        try:
-            if area is not None:
-                area_str = f"{int(float(area))} {area_unit}".strip()
-        except Exception:
-            area_str = None
 
-        # completion date / status → "QX YYYY"
-        completion_date = "N/A"
-        raw_date = _first(
+def parse_bayut(data: dict) -> Listing:
+    is_rent = "rent" in str(data.get("purpose", "")).lower()
+    price = format_price(first(data.get("price"), data.get("priceValue")), "AED")
+    if price and is_rent:
+        freq = first(data.get("rentFrequency"), data.get("rent_frequency"), "year")
+        price = f"{price} / {freq}"
+
+    return Listing(
+        source="bayut",
+        source_url=first(dig(data, "meta", "url"), data.get("url")),
+        title=str(first(data.get("title"), data.get("title_l1"), "")).strip(),
+        price=price,
+        location=_location(data),
+        description=first_sentences(first(data.get("description"), data.get("description_l1"), "")),
+        features=_amenities(data),
+        image_urls=_photos(data),
+        floor_plan_url=_floor_plan(data),
+        details=_details(data),
+        payment_plan=_payment_plan(data),
+        listed_contact=_contact(data),
+    )
+
+
+def _photo_url(photo: Any) -> Optional[str]:
+    if isinstance(photo, str):
+        return photo if photo.startswith("http") else None
+    if isinstance(photo, dict):
+        url = first(photo.get("url"), photo.get("original_url"), photo.get("src"))
+        if url:
+            return url
+        if photo.get("id"):
+            return BAYUT_THUMBNAIL.format(id=photo["id"])
+    return None
+
+
+def _photos(data: dict) -> list[str]:
+    candidates = [
+        dig(data, "media", "cover_photo"),
+        data.get("coverPhoto"),
+        data.get("cover_photo"),
+    ]
+    photos = first(dig(data, "media", "photos"), data.get("photos"), data.get("images")) or []
+    candidates.extend(photos if isinstance(photos, list) else [])
+    return dedupe(u for u in map(_photo_url, candidates) if u)
+
+
+def _location(data: dict) -> Location:
+    loc = data.get("location")
+    names: list[str] = []
+    coords = Coordinates()
+
+    if isinstance(loc, dict):  # snake shape
+        for key in ("cluster", "community", "city"):
+            name = dig(loc, key, "name")
+            if name:
+                names.append(name)
+        coords = Coordinates(
+            lat=to_number(dig(loc, "coordinates", "lat")),
+            lng=to_number(dig(loc, "coordinates", "lng")),
+        )
+    elif isinstance(loc, list):  # camel shape: country -> city -> community -> ...
+        hierarchy = [first(i.get("name"), i.get("name_l1")) for i in loc if isinstance(i, dict)]
+        hierarchy = [n for n in hierarchy if n][1:]  # drop the country
+        names = list(reversed(hierarchy))[:3]
+
+    geo = first(data.get("geography"), data.get("geolocation"))
+    if isinstance(geo, dict) and coords.lat is None:
+        coords = Coordinates(
+            lat=to_number(first(geo.get("lat"), geo.get("latitude"))),
+            lng=to_number(first(geo.get("lng"), geo.get("lon"), geo.get("longitude"))),
+        )
+
+    return Location(
+        name=", ".join(dedupe(names)) or None,
+        coordinates=coords if coords.lat is not None and coords.lng is not None else None,
+    )
+
+
+def _details(data: dict) -> PropertyDetails:
+    details = data.get("details") if isinstance(data.get("details"), dict) else {}
+
+    bedrooms = first(details.get("bedrooms"), data.get("rooms"), data.get("bedrooms"))
+    if bedrooms == 0:
+        bedrooms = "Studio"
+
+    area_obj = data.get("area")
+    if isinstance(area_obj, dict):  # snake shape, already in the listed unit
+        area = format_area(first(area_obj.get("built_up"), area_obj.get("plot")), area_obj.get("unit") or "sqft")
+    else:  # camel shape: Bayut stores square metres
+        sqm = to_number(area_obj)
+        area = format_area(sqm * SQM_TO_SQFT, "sqft") if sqm else None
+
+    status = str(first(details.get("completion_status"), data.get("completionStatus"), "")).lower()
+    completion = to_quarter(
+        first(
+            dig(details, "completion_details", "completion_date"),
+            dig(data, "completionDetails", "completionDate"),
             data.get("completionDate"),
-            data.get("handoverDate"),
-            data.get("completion_date"),
         )
-        if raw_date:
-            for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%d-%m-%Y"):
-                try:
-                    dt = datetime.strptime(raw_date, fmt)
-                    quarter = (dt.month - 1) // 3 + 1
-                    completion_date = f"Q{quarter} {dt.year}"
-                    break
-                except Exception:
-                    pass
+    )
+    if status in ("completed", "ready"):
+        completion = "Ready"
 
-        details = PropertyDetails(
-            bedrooms=rooms or None,
-            bathrooms=baths or None,
-            area=area_str,
-            completion_date=completion_date,
-        )
+    prop_type = first(
+        dig(data, "type", "sub"),
+        dig(data, "category", -1, "name") if isinstance(data.get("category"), list) else None,
+    )
 
-        location = _location(data)
+    return PropertyDetails(
+        bedrooms=bedrooms,
+        bathrooms=first(details.get("bathrooms"), data.get("baths"), data.get("bathrooms")),
+        area=area,
+        completion_date=completion,
+        property_type=prop_type,
+    )
 
-        # Floor plan (optional; many APIs don’t include this)
-        floor_plan_url = None
-        fp = _first(data.get("floorPlan"), data.get("floor_plan"))
-        if isinstance(fp, dict):
-            imgs_2d = _first(fp.get("2d_images"), fp.get("images"), fp.get("urls"))
-            if isinstance(imgs_2d, list) and imgs_2d:
-                floor_plan_url = imgs_2d[0]
 
-        return PropertyRequest(
-            title=title,
-            price=price,
-            location=location,
-            features=amenities or [],
-            hero_image_url=hero_image_url,
-            description=description,
-            distances=None,
-            amenities=None,
-            image_urls=image_urls or [],
-            contact=None,
-            details=details,
-            floor_plan_url=floor_plan_url,
-        )
+def _amenities(data: dict) -> list[str]:
+    items: list[str] = []
+    raw = first(data.get("amenities"), data.get("amenities_l1")) or []
+    for group in raw if isinstance(raw, list) else []:
+        if isinstance(group, str):
+            items.append(group)
+        elif isinstance(group, dict):
+            sub = first(group.get("items"), group.get("amenities"), group.get("list")) or []
+            for item in sub:
+                if isinstance(item, str):
+                    items.append(item)
+                elif isinstance(item, dict):
+                    items.append(first(item.get("text"), item.get("name"), ""))
+    if dig(data, "details", "is_furnished") or str(data.get("furnishingStatus")).lower() == "furnished":
+        items.append("Furnished")
+    return dedupe(items)
 
-    def _extract_property_id(self, url: str) -> str:
-        # supports .../details-13012886.html ; fallback handled in extract()
-        m = re.search(r"details-(\d+)\.html", url)
-        return m.group(1) if m else None
+
+def _floor_plan(data: dict) -> Optional[str]:
+    fp = first(data.get("floor_plan"), data.get("floorPlan"), data.get("floorPlans"))
+    if isinstance(fp, list):
+        fp = fp[0] if fp else None
+    if isinstance(fp, dict):
+        images = first(fp.get("2d_images"), fp.get("images"), fp.get("urls"))
+        if isinstance(images, list) and images:
+            return _photo_url(images[0])
+        return _photo_url(fp)
+    return None
+
+
+def _payment_plan(data: dict) -> list[PaymentStep]:
+    plan = dig(data, "payment_plans", 0)
+    if not isinstance(plan, dict):
+        return []
+    steps: list[PaymentStep] = []
+
+    def add(entry: Any, fallback: str) -> None:
+        if isinstance(entry, dict) and entry.get("percent"):
+            steps.append(
+                PaymentStep(title=f"{entry['percent']:g}%", detail=entry.get("description") or fallback)
+            )
+
+    add(plan.get("down_payment"), "Down payment")
+    for entry in plan.get("pre_handover") or []:
+        add(entry, "During construction")
+    add(plan.get("handover"), "On handover")
+    for entry in plan.get("post_handover") or []:
+        add(entry, "Post handover")
+    return steps
+
+
+def _contact(data: dict) -> Optional[ContactInfo]:
+    agent = data.get("agent") if isinstance(data.get("agent"), dict) else {}
+    agency = data.get("agency") if isinstance(data.get("agency"), dict) else {}
+    phone_obj = first(dig(agent, "contact"), data.get("phoneNumber")) or {}
+
+    phone = first(phone_obj.get("mobile"), phone_obj.get("phone")) if isinstance(phone_obj, dict) else None
+    whatsapp = phone_obj.get("whatsapp") if isinstance(phone_obj, dict) else None
+    contact = ContactInfo(
+        name=first(agent.get("name"), data.get("contactName")),
+        phone=phone,
+        whatsapp_link=whatsapp_link(whatsapp or phone),
+        agency_name=agency.get("name"),
+        agency_logo=first(agency.get("logo_url"), dig(agency, "logo", "url")),
+    )
+    return contact if contact.name or contact.agency_name else None

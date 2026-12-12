@@ -1,0 +1,29 @@
+<section class="page plans">
+  <div class="inner">
+    {% if floor_plan %}
+    <p class="eyebrow">Floor plan</p>
+    <div class="floorplan"><img src="{{ floor_plan }}" alt="Floor plan"></div>
+    {% endif %}
+
+    {% if payment_plan %}
+    <p class="eyebrow">Payment plan</p>
+    <div class="timeline">
+      {% for step in payment_plan %}
+      <div class="step">
+        <div class="pct">{{ step.title }}</div>
+        <div class="when">{{ step.detail }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if extra_gallery %}
+    <div class="gallery n{{ extra_gallery | length }}" style="height: {{ 230 if floor_plan else (600 if payment_plan else 760) }}px">
+      {% for img in extra_gallery %}<div class="g"><img src="{{ img }}" alt=""></div>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  {% include "_cta.html.j2" %}
+  {% if watermark %}<div class="watermark">Made with PropDeck</div>{% endif %}
+</section>

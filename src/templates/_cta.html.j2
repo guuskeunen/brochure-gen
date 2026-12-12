@@ -1,0 +1,18 @@
+{% if contact.phone or contact.whatsapp_link or contact.email %}
+<div class="cta">
+  <div>
+    <div class="headline">{{ cta_text }}</div>
+    {% if contact.name %}<div class="sub">Contact {{ contact.name }}{% if contact.agency_name %} · {{ contact.agency_name }}{% endif %}</div>{% endif %}
+  </div>
+  <div class="actions">
+    {% if contact.whatsapp_link %}
+    <a class="btn" href="{{ contact.whatsapp_link }}"><span class="icon">{{ get_icon('mdi:whatsapp') }}</span>Chat on WhatsApp</a>
+    {% endif %}
+    {% if contact.phone %}
+    <a class="btn ghost" href="tel:{{ contact.phone | replace(' ', '') }}"><span class="icon">{{ get_icon('mdi:phone-outline') }}</span>{{ contact.phone }}</a>
+    {% elif contact.email %}
+    <a class="btn ghost" href="mailto:{{ contact.email }}"><span class="icon">{{ get_icon('mdi:email-outline') }}</span>{{ contact.email }}</a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
